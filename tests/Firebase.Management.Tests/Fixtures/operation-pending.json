@@ -1,0 +1,7 @@
+{
+  "name": "operations/abf.aaaa-bbbb-cccc",
+  "done": false,
+  "metadata": {
+    "@type": "type.googleapis.com/google.cloudresourcemanager.v3.CreateProjectMetadata"
+  }
+}

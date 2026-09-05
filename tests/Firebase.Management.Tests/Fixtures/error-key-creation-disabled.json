@@ -1,0 +1,14 @@
+{
+  "error": {
+    "code": 403,
+    "message": "Key creation is not allowed on this service account. The organization policy constraint iam.disableServiceAccountKeyCreation is enforced for this project.",
+    "status": "PERMISSION_DENIED",
+    "errors": [
+      {
+        "domain": "global",
+        "reason": "IAM_PROJECT_ORGANIZATION_POLICY_VIOLATION",
+        "message": "Key creation is not allowed on this service account. The organization policy constraint iam.disableServiceAccountKeyCreation is enforced for this project."
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "operations/firebase.android-app-1",
+  "done": true,
+  "response": {
+    "@type": "type.googleapis.com/google.firebase.project.v1beta1.AndroidApp",
+    "name": "projects/123456789012/androidApps/1:123456789012:android:abcdef123456",
+    "appId": "1:123456789012:android:abcdef123456",
+    "projectId": "acme-prod",
+    "packageName": "com.acme.app",
+    "displayName": "Acme Android"
+  }
+}

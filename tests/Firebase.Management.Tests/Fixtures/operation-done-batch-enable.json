@@ -1,0 +1,11 @@
+{
+  "name": "operations/serviceusage.xyz-111",
+  "done": true,
+  "response": {
+    "@type": "type.googleapis.com/google.api.serviceusage.v1.BatchEnableServicesResponse",
+    "services": [
+      { "name": "projects/123456789012/services/firebase.googleapis.com", "state": "ENABLED" },
+      { "name": "projects/123456789012/services/firebaseappdistribution.googleapis.com", "state": "ENABLED" }
+    ]
+  }
+}

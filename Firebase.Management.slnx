@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Firebase.Management/Firebase.Management.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Firebase.Management.Tests/Firebase.Management.Tests.csproj" />
+  </Folder>
+</Solution>

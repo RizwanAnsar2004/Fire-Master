@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "etag": "BwYbwmY1234=",
+  "bindings": [
+    {
+      "role": "roles/owner",
+      "members": [ "user:owner@acme.example.com" ]
+    }
+  ]
+}

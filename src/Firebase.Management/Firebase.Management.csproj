@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>8.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>Firebase.Management</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Firebase.Management contributors</Authors>
+    <Description>Provisions and manages many Firebase projects (create projects, register apps, mint service account keys, upload App Distribution builds) from a single Google credential. Complements FirebaseAdmin, which is runtime-only.</Description>
+    <PackageTags>firebase;google-cloud;management;provisioning</PackageTags>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FirebaseAdmin" Version="3.6.0" />
+    <PackageReference Include="Google.Apis.Auth" Version="1.76.0" />
+    <PackageReference Include="Google.Apis.Cloudbilling.v1" Version="1.74.0.3571" />
+    <PackageReference Include="Google.Apis.CloudResourceManager.v3" Version="1.74.0.4066" />
+    <PackageReference Include="Google.Apis.Iam.v1" Version="1.76.0.4257" />
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="9.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" Condition="Exists('../../README.md')" />
+  </ItemGroup>
+
+</Project>

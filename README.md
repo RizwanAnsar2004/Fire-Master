@@ -1,0 +1,135 @@
+# Firebase.Management
+
+A .NET (`netstandard2.0`) library that lets one credential provision and manage
+**many** Firebase projects: create projects, register apps, mint service
+account keys, and upload builds to App Distribution. `FirebaseAdmin` is
+runtime-only and single-project — it cannot do any of this. `Firebase.Management`
+is the missing management layer that sits next to it, not on top of it.
+
+## Install
+
+```
+dotnet add package Firebase.Management
+```
+
+## Quickstart
+
+```csharp
+using Firebase.Management;
+using Firebase.Management.Models;
+using Google.Apis.Auth.OAuth2;
+
+var firebase = new FirebaseManagementClient(
+    GoogleCredential.FromFile("provisioner.json"));
+
+FirebaseProject project = await firebase.Projects.CreateAsync(new CreateProjectRequest
+{
+    ProjectId      = "acme-prod",
+    DisplayName    = "Acme",
+    Organization   = "123456789",
+    BillingAccount = "01ABCD-234567-89EFAB",
+}, cancellationToken);
+
+AndroidApp app = await firebase.Apps.CreateAndroidAsync(
+    project.ProjectId, "com.acme.app", "Acme Android", cancellationToken);
+
+byte[] config = await firebase.Apps.GetConfigAsync(app, cancellationToken);
+
+ServiceAccountKey key = await firebase.ServiceAccounts.ProvisionAsync(
+    project.ProjectId, "app-admin", new[] { Roles.FirebaseSdkAdmin }, cancellationToken);
+
+await firebase.AppDistribution.UploadAsync(
+    app, "./app.apk", groups: new[] { "qa" }, notes: "build 42", cancellationToken: cancellationToken);
+
+await foreach (FirebaseProject p in firebase.Projects.ListAsync(cancellationToken))
+{
+    // ...
+}
+```
+
+`GoogleCredential` is the only credential type this package ever accepts —
+never a file path or a raw key string in any other form. Use whatever
+`GoogleCredential` factory fits your environment: a key file, Application
+Default Credentials, the GCE/GKE metadata server, or Workload Identity
+Federation.
+
+## What this is not
+
+- Not a wrapper around `FirebaseAdmin`. Runtime operations (Auth users, FCM,
+  Firestore) are out of scope — use `FirebaseAdmin` for those, on a project
+  obtained via `FirebaseAppRegistry` (below) if you're juggling several.
+- Not an orchestrator. Project creation is idempotent (`CreateAsync` on an
+  existing project id returns the existing project instead of throwing, and
+  the same goes for service accounts and apps), so callers can safely retry
+  after a partial failure, but this package holds no state of its own —
+  consumers own their own storage.
+- Not a CLI.
+
+## `FirebaseAppRegistry`
+
+The one permitted bridge to `FirebaseAdmin`: a small cache that returns one
+`FirebaseApp` per project id, built from that project's credential, so a
+multi-tenant consumer doesn't have to write that plumbing itself. It hands
+back a plain `FirebaseApp` — it never wraps or re-exposes `FirebaseApp`'s own
+methods, so it doesn't pin you to a `FirebaseAdmin` version beyond whatever you
+already reference.
+
+```csharp
+var registry = new FirebaseAppRegistry(projectId => LoadStoredCredential(projectId));
+FirebaseApp app = registry.GetApp("acme-prod");
+// app.* — regular FirebaseAdmin usage from here.
+```
+
+## Design notes
+
+- Every public async method takes a `CancellationToken`; every list operation
+  returns `IAsyncEnumerable<T>` with pagination handled internally.
+- No public method ever returns a Google long-running `Operation` — polling
+  happens inside the package; every public method returns a finished, typed
+  resource.
+- `Google.Apis.CloudResourceManager.v3`, `Google.Apis.Iam.v1`, and
+  `Google.Apis.CloudBilling.v1` are used where a generated client exists, but
+  none of their types appear in this package's public surface — everything is
+  mapped to this package's own DTOs. The Firebase Management API and App
+  Distribution API have no usable generated .NET client, so those go through a
+  small hand-written REST transport (`ManagementApiTransport`, internal) —
+  the only place in the codebase with a raw URL, so when either API changes,
+  one file changes.
+- `ServiceAccountKey` never serializes or prints its private key material
+  (`[JsonIgnore]` + a `ToString()` override) — this package does not persist
+  keys for you (see "What this is not"); read `PrivateKeyJson` explicitly and
+  store it yourself.
+- Retries (429/503, exponential backoff with jitter) live in the transport,
+  not scattered per call. `ServiceAccounts.ProvisionAsync`'s IAM policy update
+  additionally retries on the 409 etag conflict that read-modify-write IAM
+  policy updates are prone to under concurrent writers.
+
+See `docs/research-findings.md` for the live API research this package's
+design is based on (hosts, versions, error shapes, quotas — dated, with
+sources), and `docs/BRIEF.md` for the original design brief.
+
+## Typed exceptions
+
+`FirebaseManagementException` is the base type, carrying the HTTP status code
+and Google's error `reason` where one could be parsed. More specific,
+catchable exceptions:
+
+- `ProjectQuotaExceededException` — project-creation quota exhausted.
+- `ProjectIdUnavailableException` — the requested project id is taken (ids are
+  globally unique across all of Google Cloud).
+- `ServiceAccountKeyCreationDisabledException` — the
+  `iam.disableServiceAccountKeyCreation` organization policy is enforced for
+  the target project (the default for organizations created on or after
+  2024-05-03). Either have an org admin relax the constraint, or move that
+  workload to Workload Identity Federation instead of per-project keys.
+
+## Testing
+
+Unit tests replay recorded JSON fixtures through a fake `HttpMessageHandler` —
+no network access, ever, including for the generated Google.Apis clients
+(they're routed through the same constructor-injected `HttpClient` as the
+hand-written REST calls). There are no integration tests against real Google
+endpoints in this repository yet; if added later, they belong in a separate
+project, gated behind an explicit opt-in environment variable, and excluded
+from CI — they would permanently consume real project quota (see
+docs/research-findings.md, Q10).

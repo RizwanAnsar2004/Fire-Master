@@ -1,0 +1,12 @@
+{
+  "name": "operations/firebase.xyz-999",
+  "done": true,
+  "response": {
+    "@type": "type.googleapis.com/google.firebase.project.v1beta1.FirebaseProject",
+    "projectId": "acme-prod",
+    "projectNumber": "123456789012",
+    "displayName": "Acme",
+    "name": "projects/acme-prod",
+    "state": "ACTIVE"
+  }
+}

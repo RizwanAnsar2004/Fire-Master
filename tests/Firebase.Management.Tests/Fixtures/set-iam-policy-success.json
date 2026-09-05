@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "etag": "NEWETAG5678=",
+  "bindings": [
+    {
+      "role": "roles/owner",
+      "members": [ "user:owner@acme.example.com" ]
+    },
+    {
+      "role": "roles/firebase.sdkAdminServiceAgent",
+      "members": [ "serviceAccount:app-admin@acme-prod.iam.gserviceaccount.com" ]
+    }
+  ]
+}

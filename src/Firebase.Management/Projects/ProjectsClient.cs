@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using System.Net;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
+using Firebase.Management.Exceptions;
+using Firebase.Management.Internal;
+using Firebase.Management.Models;
+using Google.Apis.CloudResourceManager.v3;
+using Newtonsoft.Json.Linq;
+using BillingData = Google.Apis.Cloudbilling.v1.Data;
+using CrmData = Google.Apis.CloudResourceManager.v3.Data;
+
+namespace Firebase.Management.Projects
+{
+    /// <summary>
+    /// Creates, lists, and deletes Firebase projects. <see cref="CreateAsync"/> is
+    /// the vertical slice every other client in this package follows: a Cloud
+    /// Resource Manager project create (generated client), an optional billing
+    /// link (generated client), Service Usage's <c>batchEnable</c> and Firebase
+    /// Management's <c>addFirebase</c> (both hand-written REST, since no
+    /// generated client exists for either), each polled to completion internally.
+    /// </summary>
+    public sealed class ProjectsClient
+    {
+        private readonly ManagementApiTransport _transport;
+        private readonly OperationPoller _poller;
+        private readonly CloudResourceManagerService _resourceManager;
+        private readonly Google.Apis.Cloudbilling.v1.CloudbillingService _billing;
+
+        internal ProjectsClient(
+            ManagementApiTransport transport,
+            OperationPoller poller,
+            CloudResourceManagerService resourceManager,
+            Google.Apis.Cloudbilling.v1.CloudbillingService billing)
+        {
+            _transport = transport;
+            _poller = poller;
+            _resourceManager = resourceManager;
+            _billing = billing;
+        }
+
+        /// <summary>
+        /// Creates a new Firebase project, or returns the existing one if
+        /// <see cref="CreateProjectRequest.ProjectId"/> already belongs to the
+        /// caller (project creation is irreversible and quota-limited, so this
+        /// call is safe to retry after a partial failure). Performs, in order:
+        /// Cloud Resource Manager project creation, an optional billing link,
+        /// Service Usage's <c>batchEnable</c> for Firebase Management and App
+        /// Distribution, and <c>addFirebase</c> — polling each asynchronous step
+        /// internally before returning.
+        /// </summary>
+        public async Task<FirebaseProject> CreateAsync(CreateProjectRequest request, CancellationToken cancellationToken)
+        {
+            if (request == null)
+            {
+                throw new ArgumentNullException(nameof(request));
+            }
+            if (string.IsNullOrEmpty(request.ProjectId))
+            {
+                throw new ArgumentException("ProjectId is required.", nameof(request));
+            }
+
+            await CreateOrReuseCloudProjectAsync(request, cancellationToken).ConfigureAwait(false);
+
+            if (!string.IsNullOrEmpty(request.BillingAccount))
+            {
+                await LinkBillingAsync(request.ProjectId, request.BillingAccount!, cancellationToken).ConfigureAwait(false);
+            }
+
+            await EnableFirebaseServicesAsync(request.ProjectId, cancellationToken).ConfigureAwait(false);
+
+            return await AddFirebaseAsync(request.ProjectId, cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <summary>Retrieves a single Firebase project by id.</summary>
+        public Task<FirebaseProject> GetAsync(string projectId, CancellationToken cancellationToken)
+        {
+            var url = $"{ManagementApiTransport.FirebaseManagementBaseUrl}/projects/{projectId}";
+            return _transport.GetAsync<FirebaseProject>(url, cancellationToken);
+        }
+
+        /// <summary>Lists every Firebase project the caller can access, paginating internally.</summary>
+        public async IAsyncEnumerable<FirebaseProject> ListAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            string? pageToken = null;
+            do
+            {
+                var url = $"{ManagementApiTransport.FirebaseManagementBaseUrl}/projects?pageSize=1000"
+                    + (pageToken != null ? $"&pageToken={Uri.EscapeDataString(pageToken)}" : "");
+                var page = await _transport.GetAsync<ListProjectsResponse>(url, cancellationToken).ConfigureAwait(false);
+
+                foreach (var project in page.Results ?? new List<FirebaseProject>())
+                {
+                    yield return project;
+                }
+
+                pageToken = page.NextPageToken;
+            }
+            while (!string.IsNullOrEmpty(pageToken));
+        }
+
+        /// <summary>Deletes a Firebase project. This is irreversible after Google's 30-day recovery window (see docs/research-findings.md, Q10).</summary>
+        public async Task DeleteAsync(string projectId, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var operation = await _resourceManager.Projects.Delete($"projects/{projectId}").ExecuteAsync(cancellationToken).ConfigureAwait(false);
+                await _poller.PollAsync<CrmData.Operation, JObject>(
+                    ct => _resourceManager.Operations.Get(operation.Name).ExecuteAsync(ct),
+                    op => op.Done ?? false,
+                    op => op.Error?.Message,
+                    op => op.Response == null ? new JObject() : DeserializeGeneratedResponse<JObject>(op.Response),
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (Google.GoogleApiException ex)
+            {
+                throw ExceptionMapper.FromGoogleApiException(ex);
+            }
+        }
+
+        private async Task CreateOrReuseCloudProjectAsync(CreateProjectRequest request, CancellationToken cancellationToken)
+        {
+            var project = new CrmData.Project
+            {
+                ProjectId = request.ProjectId,
+                DisplayName = request.DisplayName ?? request.ProjectId,
+            };
+
+            if (!string.IsNullOrEmpty(request.Organization))
+            {
+                project.Parent = request.OrganizationIsFolder ? $"folders/{request.Organization}" : $"organizations/{request.Organization}";
+            }
+
+            try
+            {
+                var operation = await _resourceManager.Projects.Create(project).ExecuteAsync(cancellationToken).ConfigureAwait(false);
+                await _poller.PollAsync<CrmData.Operation, CrmData.Project>(
+                    ct => _resourceManager.Operations.Get(operation.Name).ExecuteAsync(ct),
+                    op => op.Done ?? false,
+                    op => op.Error?.Message,
+                    op => DeserializeGeneratedResponse<CrmData.Project>(op.Response),
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (Google.GoogleApiException ex) when (ex.HttpStatusCode == HttpStatusCode.Conflict)
+            {
+                var isCallersOwnProject = await TryGetOwnCloudProjectAsync(request.ProjectId, cancellationToken).ConfigureAwait(false);
+                if (!isCallersOwnProject)
+                {
+                    // The id is taken by someone else entirely — a real conflict, not our idempotent case.
+                    throw ExceptionMapper.FromGoogleApiException(ex);
+                }
+                // Else: it's the caller's own project from a previous attempt. Fall through and
+                // continue the pipeline — billing link, batchEnable, and addFirebase are all
+                // themselves safe to repeat.
+            }
+            catch (Google.GoogleApiException ex)
+            {
+                throw ExceptionMapper.FromGoogleApiException(ex);
+            }
+        }
+
+        private async Task<bool> TryGetOwnCloudProjectAsync(string projectId, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await _resourceManager.Projects.Get($"projects/{projectId}").ExecuteAsync(cancellationToken).ConfigureAwait(false);
+                return true;
+            }
+            catch (Google.GoogleApiException)
+            {
+                return false;
+            }
+        }
+
+        private async Task LinkBillingAsync(string projectId, string billingAccount, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var billingInfo = new BillingData.ProjectBillingInfo
+                {
+                    BillingAccountName = $"billingAccounts/{billingAccount}",
+                };
+                await _billing.Projects.UpdateBillingInfo(billingInfo, $"projects/{projectId}").ExecuteAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Google.GoogleApiException ex)
+            {
+                throw ExceptionMapper.FromGoogleApiException(ex);
+            }
+        }
+
+        private async Task EnableFirebaseServicesAsync(string projectId, CancellationToken cancellationToken)
+        {
+            var url = $"{ManagementApiTransport.ServiceUsageBaseUrl}/projects/{projectId}/services:batchEnable";
+            var body = new { serviceIds = new[] { "firebase.googleapis.com", "firebaseappdistribution.googleapis.com" } };
+            var operation = await _transport.PostAsync<Operation>(url, body, cancellationToken).ConfigureAwait(false);
+            await _poller.PollJsonOperationAsync<JObject>(_transport, operation, ManagementApiTransport.ServiceUsageBaseUrl, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task<FirebaseProject> AddFirebaseAsync(string projectId, CancellationToken cancellationToken)
+        {
+            var url = $"{ManagementApiTransport.FirebaseManagementBaseUrl}/projects/{projectId}:addFirebase";
+            try
+            {
+                var operation = await _transport.PostAsync<Operation>(url, null, cancellationToken).ConfigureAwait(false);
+                return await _poller.PollJsonOperationAsync<FirebaseProject>(_transport, operation, ManagementApiTransport.FirebaseManagementBaseUrl, cancellationToken).ConfigureAwait(false);
+            }
+            catch (ProjectIdUnavailableException)
+            {
+                // Firebase was already added to this project by a previous attempt — idempotent no-op.
+                return await GetAsync(projectId, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private static T? DeserializeGeneratedResponse<T>(IDictionary<string, object>? response) where T : class
+        {
+            if (response == null)
+            {
+                return null;
+            }
+            var json = Newtonsoft.Json.JsonConvert.SerializeObject(response);
+            return Newtonsoft.Json.JsonConvert.DeserializeObject<T>(json);
+        }
+    }
+}

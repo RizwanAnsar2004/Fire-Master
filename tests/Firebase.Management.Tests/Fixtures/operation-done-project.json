@@ -1,0 +1,12 @@
+{
+  "name": "operations/abf.aaaa-bbbb-cccc",
+  "done": true,
+  "response": {
+    "@type": "type.googleapis.com/google.cloudresourcemanager.v3.Project",
+    "name": "projects/123456789012",
+    "projectId": "acme-prod",
+    "displayName": "Acme",
+    "state": "ACTIVE",
+    "etag": "abcd1234="
+  }
+}
