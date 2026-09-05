@@ -186,6 +186,7 @@
       <li><a href="#overview">Overview</a></li>
       <li><a href="#install">Install &amp; target</a></li>
       <li><a href="#auth">Authentication</a></li>
+      <li><a href="#gcp-setup">GCP setup</a></li>
       <li><a href="#wiring">Wiring up the client</a></li>
     </ul>
     <h2>Integration steps</h2>
@@ -260,16 +261,162 @@
 
 <span class="cm">// Or Workload Identity Federation, impersonation, etc. — anything that produces a GoogleCredential.</span></code></pre>
       <div class="callout note">
-        <div class="label">Which identity needs which roles</div>
-        <p>The credential you pass in needs, at minimum: <code>resourcemanager.projects.create</code> on
-          the target organization/folder, <code>serviceusage.services.enable</code> and
-          <code>firebase.projects.update</code> on projects it creates, and
-          <code>resourcemanager.projects.setIamPolicy</code> / <code>iam.serviceAccounts.create</code> /
-          <code>iam.serviceAccountKeys.create</code> if you'll call
-          <a href="#step-serviceaccounts"><code>ServiceAccounts.ProvisionAsync</code></a>. In practice this
-          usually means a project-creator service account with <code>roles/resourcemanager.projectCreator</code>
-          plus <code>roles/resourcemanager.organizationAdmin</code> or a narrower custom role.</p>
+        <div class="label">Don't have a credential yet?</div>
+        <p>See <a href="#gcp-setup">GCP setup</a> below for the full walkthrough — creating the
+          service account this credential should belong to, the exact IAM roles it needs and
+          where to grant them (org vs. billing account — they're different resources), and how
+          to get a key or avoid needing one at all.</p>
       </div>
+    </section>
+
+    <section id="gcp-setup">
+      <h2><span class="num">·</span>GCP setup</h2>
+      <p>Before any code here runs, something in Google Cloud needs permission to create projects
+        on your behalf. That "something" is what this section sets up: a dedicated
+        <strong>provisioner service account</strong>, living in one project you create once by
+        hand, holding exactly the roles needed to create <em>other</em> projects under your
+        organization. Do this once per organization; every project the package subsequently
+        creates is managed by this same identity.</p>
+
+      <div class="callout warn">
+        <div class="label">You need an organization resource — a service account cannot create standalone projects</div>
+        <p>This is easy to miss and will surface as a confusing permission error if skipped:
+          Google's API requires a parent (an organization or a folder) on every project-creation
+          call made <em>by a service account</em>. A human user can create a standalone,
+          no-parent project from their personal quota; a service account cannot — it must always
+          specify <code>Organization</code> in <code>CreateProjectRequest</code>. If you don't
+          already have a Cloud organization (this requires a Google Workspace or Cloud Identity
+          account, not just any Google account), set one up first — see
+          <a href="https://docs.cloud.google.com/resource-manager/docs/creating-managing-organization">Google's guide to setting up an organization resource</a> —
+          before continuing.</p>
+      </div>
+
+      <div class="step">
+        <div class="dot">1</div>
+        <div>
+          <strong>Create a seed project to hold the provisioner service account.</strong> This
+          project's identity is what everything else runs as — it never itself becomes a
+          Firebase project, it just hosts the credential.
+          <pre><code>gcloud projects create <span class="str">my-firebase-provisioner</span> \
+  --organization=<span class="str">ORGANIZATION_ID</span>
+gcloud config set project <span class="str">my-firebase-provisioner</span></code></pre>
+          <p>Don't know your organization id? <code>gcloud organizations list</code> shows every
+            org your account belongs to.</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="dot">2</div>
+        <div>
+          <strong>Enable the APIs this package calls</strong> on the seed project. A service
+          account's calls are billed and quota-tracked against its <em>own</em> project — even
+          for calls that manage or read a <em>different</em> project's resources — so every API
+          the package talks to needs to be enabled here, not just on the projects it later creates.
+          <pre><code>gcloud services enable \
+  cloudresourcemanager.googleapis.com \
+  serviceusage.googleapis.com \
+  cloudbilling.googleapis.com \
+  iam.googleapis.com \
+  firebase.googleapis.com \
+  firebaseappdistribution.googleapis.com \
+  --project=<span class="str">my-firebase-provisioner</span></code></pre>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="dot">3</div>
+        <div>
+          <strong>Create the provisioner service account</strong> inside the seed project.
+          <pre><code>gcloud iam service-accounts create <span class="str">firebase-provisioner</span> \
+  --project=<span class="str">my-firebase-provisioner</span> \
+  --display-name=<span class="str">"Firebase project provisioner"</span></code></pre>
+          <p>Its email will be
+            <code>firebase-provisioner@my-firebase-provisioner.iam.gserviceaccount.com</code> —
+            you'll use that exact address in the next step.</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="dot">4</div>
+        <div>
+          <strong>Grant it project-creation rights on the organization.</strong> This is an
+          organization-level grant, not a project-level one — it's what lets this one identity
+          create arbitrarily many projects later.
+          <pre><code>gcloud organizations add-iam-policy-binding <span class="str">ORGANIZATION_ID</span> \
+  --member=<span class="str">"serviceAccount:firebase-provisioner@my-firebase-provisioner.iam.gserviceaccount.com"</span> \
+  --role=<span class="str">"roles/resourcemanager.projectCreator"</span></code></pre>
+          <p>Whichever principal creates a project is automatically granted <code>roles/owner</code>
+            on that specific new project — this is why no further per-project role grants are
+            needed for <code>batchEnable</code>, <code>addFirebase</code>, or the
+            <code>getIamPolicy</code>/<code>setIamPolicy</code> pair
+            <a href="#step-serviceaccounts"><code>ServiceAccounts.ProvisionAsync</code></a> uses:
+            Owner already covers all of them, on every project this identity creates.</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="dot">5</div>
+        <div>
+          <strong>Grant it billing rights, if you'll pass a <code>BillingAccount</code></strong>
+          to <code>CreateProjectRequest</code> — this is a grant on the <em>billing account</em>
+          resource specifically, not the organization, so it's a separate command:
+          <pre><code>gcloud billing accounts list  <span class="cm"># find your billing account id</span>
+
+gcloud billing accounts add-iam-policy-binding <span class="str">BILLING_ACCOUNT_ID</span> \
+  --member=<span class="str">"serviceAccount:firebase-provisioner@my-firebase-provisioner.iam.gserviceaccount.com"</span> \
+  --role=<span class="str">"roles/billing.user"</span></code></pre>
+          <p>Skip this step entirely if you'll always omit <code>BillingAccount</code> — the
+            package skips the billing-link call without erroring when it's not supplied (see
+            <a href="#step-projects">Create a project</a>), so an unlinked project is a supported
+            outcome, not a failure.</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="dot">6</div>
+        <div>
+          <strong>Get a credential for this service account.</strong> Two options, in order of
+          preference:
+          <p><strong>Preferred — no key file at all.</strong> If your code already runs on Google
+            Cloud (Compute Engine, GKE, Cloud Run, Cloud Functions) or you use
+            <a href="https://cloud.google.com/iam/docs/workload-identity-federation">Workload Identity Federation</a>
+            from elsewhere, attach this service account to the workload and use
+            <code>GoogleCredential.GetApplicationDefaultAsync()</code> — no key ever touches disk.</p>
+          <p><strong>Simplest to start — a downloaded key file:</strong></p>
+          <pre><code>gcloud iam service-accounts keys create provisioner.json \
+  --iam-account=<span class="str">firebase-provisioner@my-firebase-provisioner.iam.gserviceaccount.com</span></code></pre>
+          <p>then <code>GoogleCredential.FromFile("provisioner.json")</code> as shown above. Store
+            this file the way you'd store any long-lived credential — it's exactly the kind of
+            secret <a href="#step-serviceaccounts"><code>ServiceAccountKey</code></a> is designed
+            to keep out of your logs once <em>this</em> package starts minting its own keys for
+            the apps it provisions.</p>
+          <div class="callout warn">
+            <div class="label">This command can be blocked by organization policy</div>
+            <p>Organizations created on or after 2024-05-03 enforce
+              <code>iam.disableServiceAccountKeyCreation</code> by default, which makes the
+              command above fail. If it does, either have an org admin relax the constraint for
+              this one service account, or switch to Workload Identity Federation instead — see
+              <a href="#errors"><code>ServiceAccountKeyCreationDisabledException</code></a>, which
+              is this package's way of surfacing exactly this situation when it happens to a key
+              <em>this</em> package tries to mint later, for the same underlying reason.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="dot">7</div>
+        <div>
+          <strong>Note your organization id and (if used) billing account id</strong> — both are
+          plain values you'll pass into <code>CreateProjectRequest</code>, not anything this
+          package looks up for you:
+          <pre><code>gcloud organizations list      <span class="cm"># -> ORGANIZATION_ID, a numeric string</span>
+gcloud billing accounts list    <span class="cm"># -> BILLING_ACCOUNT_ID, formatted XXXXXX-XXXXXX-XXXXXX</span></code></pre>
+        </div>
+      </div>
+
+      <p>That's the whole one-time setup. Everything from here on — creating Firebase projects,
+        registering apps, provisioning per-app service accounts, uploading builds — is ordinary
+        use of the package, shown next.</p>
     </section>
 
     <section id="wiring">
