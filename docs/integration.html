@@ -227,6 +227,7 @@
     </ul>
     <h2>Reference</h2>
     <ul>
+      <li><a href="#appdistribution-reference">App Distribution, in full</a></li>
       <li><a href="#errors">Error handling</a></li>
       <li><a href="#idempotency">Idempotency &amp; retries</a></li>
       <li><a href="#limits">Known limits &amp; open items</a></li>
@@ -549,35 +550,70 @@ gcloud billing accounts list    <span class="cm"># -> BILLING_ACCOUNT_ID, format
       <p>Either way, both quotas are free to request an increase for — the request itself has no
         cost, via the Cloud Console's quota-increase flow.</p>
 
-      <h3>What the Spark (free) plan includes</h3>
+      <h3>Every Firebase product, and what it actually costs</h3>
       <p>Numbers below are read directly from
-        <a href="https://firebase.google.com/pricing">firebase.google.com/pricing</a> (the
-        authoritative source — checked for this revision; third-party summaries of Firebase
-        pricing are common and not always current, as the correction above and one more below
-        demonstrate).</p>
+        <a href="https://firebase.google.com/pricing">firebase.google.com/pricing</a> and the
+        current product list at <a href="https://firebase.google.com/products">firebase.google.com/products</a>
+        (checked for this revision — third-party summaries of Firebase pricing are common and not
+        always current, as the corrections in this section demonstrate). Grouped the way Firebase's
+        own site groups them: <strong>Build</strong> (what your app is made of) and
+        <strong>Run</strong> (operate, monitor, and grow it once it's live).</p>
+
       <table>
-        <thead><tr><th>Product</th><th>Free (Spark) limit</th><th>Needs Blaze (billing)?</th></tr></thead>
+        <thead><tr><th>Product (Build)</th><th>What it is</th><th>Free (Spark) limit</th></tr></thead>
         <tbody>
-          <tr><td>Authentication</td><td>50,000 monthly active users</td><td>No</td></tr>
-          <tr><td>Firestore</td><td>1 GiB stored · 50K reads/day · 20K writes/day · 20K deletes/day · 10 GiB/month egress</td><td>No</td></tr>
-          <tr><td>Realtime Database</td><td>100 simultaneous connections · 1 GB stored · 10 GB/month transfer</td><td>No</td></tr>
-          <tr><td>Hosting</td><td>10 GB stored · 360 MB/day transfer</td><td>No</td></tr>
-          <tr><td>Cloud Functions</td><td>2M invocations/month · 400K GB-seconds · 200K CPU-seconds · 5 GB/month outbound</td><td><strong>No</strong> — available on Spark</td></tr>
-          <tr><td>Cloud Storage</td><td>5 GB stored · 1 GB/day downloads</td><td><strong>No</strong> — available on Spark</td></tr>
-          <tr><td>Crashlytics, Cloud Messaging, App Distribution</td><td>No stated limit</td><td>No</td></tr>
-          <tr><td>Phone number sign-in</td><td>First 10,000 verifications/month, then billed even on Spark</td><td>No, but billed past the free count</td></tr>
+          <tr><td>Authentication</td><td>Sign-in (email, social, phone, anonymous)</td><td>50,000 monthly active users. Phone sign-in specifically is not available on Spark at all — Blaze bills per SMS sent, see callout below.</td></tr>
+          <tr><td>Cloud Firestore</td><td>NoSQL document database</td><td>1 GiB stored · 50K reads/day · 20K writes/day · 20K deletes/day · 10 GiB/month egress</td></tr>
+          <tr><td>Realtime Database</td><td>NoSQL JSON tree database, near-real-time sync</td><td>100 simultaneous connections · 1 GB stored · 10 GB/month transfer</td></tr>
+          <tr><td>Cloud Storage</td><td>Store/serve user files (images, video, etc.)</td><td>5 GB stored · 1 GB/day downloads — available on Spark, not Blaze-only (see correction below)</td></tr>
+          <tr><td>Hosting</td><td>Static web app hosting behind a global CDN</td><td>10 GB stored · 360 MB/day transfer</td></tr>
+          <tr><td>Cloud Functions</td><td>Server-side app logic, no server to manage</td><td>2M invocations/month · 400K GB-seconds · 200K CPU-seconds · 5 GB/month outbound — available on Spark</td></tr>
+          <tr><td>App Hosting</td><td>Full-stack web framework hosting (Next.js, Angular, etc.), deployed from GitHub</td><td><strong>Not available on Spark at all.</strong> Blaze gives 10 GiB/month bandwidth free, then billed.</td></tr>
+          <tr><td>Data Connect <span style="color:var(--muted)">(formerly "SQL Connect")</span></td><td>Connects your app to a managed Cloud SQL (PostgreSQL) database</td><td>3-month no-cost trial on Spark with usage limits, then billed on Blaze — the underlying Cloud SQL instance is a normal billed GCP resource either way.</td></tr>
+          <tr><td>App Check</td><td>Blocks unverified clients from hitting your backend resources</td><td>No-cost, subject to its own quotas</td></tr>
+          <tr><td>Extensions</td><td>Pre-built, installable functionality (e.g. resize images on upload)</td><td>The extension framework itself is free; you pay only for the underlying resources (Functions, Firestore, etc.) it uses, plus a price for any paid extension itself</td></tr>
+          <tr><td>Firebase AI Logic <span style="color:var(--muted)">(Generative AI / Gemini)</span></td><td>Call Gemini models directly from client apps</td><td>Billed per Google Cloud / Gemini Developer API pricing — not part of the Spark/Blaze free-tier model at all</td></tr>
         </tbody>
       </table>
+
+      <table style="margin-top:24px;">
+        <thead><tr><th>Product (Run)</th><th>What it is</th><th>Free (Spark) limit</th></tr></thead>
+        <tbody>
+          <tr><td>Crashlytics</td><td>Crash reporting</td><td>No stated limit</td></tr>
+          <tr><td>Cloud Messaging (FCM)</td><td>Push notifications</td><td>No stated limit</td></tr>
+          <tr><td>App Distribution</td><td>Pre-release builds to testers — <a href="#appdistribution-reference">full detail below</a></td><td>No stated limit (hard operational caps still apply — see below, they're not a cost)</td></tr>
+          <tr><td>Google Analytics</td><td>App usage analytics</td><td>No-cost</td></tr>
+          <tr><td>Remote Config</td><td>Change app behavior/appearance without redeploying</td><td>Up to 100,000 fetch requests/day/project</td></tr>
+          <tr><td>A/B Testing</td><td>Experiments layered on Remote Config + Analytics</td><td>No-cost</td></tr>
+          <tr><td>In-App Messaging</td><td>Targeted messages shown inside your app</td><td>No-cost</td></tr>
+          <tr><td>Performance Monitoring</td><td>App startup/network/screen performance metrics</td><td>No-cost</td></tr>
+          <tr><td>Test Lab</td><td>Run automated tests on real/virtual devices in Google's device lab</td><td>10 tests/day, up to 60 min/day no-cost on Spark; more requires Blaze</td></tr>
+        </tbody>
+      </table>
+
       <div class="callout warn">
-        <div class="label">Another correction, caught the same way</div>
-        <p>Some third-party sources (not Firebase's own pricing page) claim Cloud Storage for
-          Firebase now requires Blaze regardless of usage. Checked directly against
-          <a href="https://firebase.google.com/pricing">Firebase's own pricing page</a> for this
-          revision: it currently lists Cloud Storage as available on Spark with the 5 GB free
-          limit shown above. If you see this contradicted elsewhere, trust
-          firebase.google.com/pricing over a blog post, and re-check it yourself — pricing pages
-          change without this document being updated in lockstep.</p>
+        <div class="label">Corrections, all caught by fetching the pricing page directly instead of trusting a summary</div>
+        <p><strong>Cloud Storage does not require Blaze.</strong> Some third-party sources claim
+          otherwise; Firebase's own pricing page currently lists it as available on Spark with the
+          5 GB free limit shown above.</p>
+        <p><strong>Phone sign-in's free allowance is unconfirmed, possibly zero.</strong> An
+          earlier revision of this section stated "10,000 free verifications/month" — that number
+          came from a secondary summary, not the pricing page itself. Fetching
+          firebase.google.com/pricing directly, twice, for this revision produced two different
+          answers about phone auth (once no specific number, once "not available on Spark at all,
+          billed per SMS on Blaze"). That inconsistency is itself the honest finding: don't trust
+          this document's number for phone auth specifically — check
+          <a href="https://firebase.google.com/pricing">firebase.google.com/pricing</a> yourself
+          before relying on it, this is the one row here that couldn't be pinned down reliably.</p>
       </div>
+
+      <p>Cutting through all of that for what actually matters to <em>this package</em>: none of
+        the products above are provisioned, enabled, or configured by <code>fire_master</code>
+        beyond the baseline every Firebase project needs (project creation + <code>addFirebase</code>
+        + app registration). Turning on Firestore, Auth, Hosting, or anything else in the tables is
+        a separate step you take via the Firebase Console, <code>firebase-tools</code>, or that
+        product's own client/admin SDK — this package deliberately stops at "the project exists and
+        has apps registered," per its own non-goals (see <a href="#limits">Known limits</a> below).</p>
     </section>
 
     <section id="wiring">
@@ -725,6 +761,9 @@ Console.WriteLine($<span class="str">"{release.Outcome}: {release.TestingUri}"</
       <p><code>release.Outcome</code> tells you whether the upload created a new release, updated an
         existing one (e.g. Android re-signed an AAB), or was a no-op because the exact binary was already
         uploaded.</p>
+      <p>The <code>groups</code> you pass here must already exist — see
+        <a href="#appdistribution-reference">App Distribution, in full</a> for real tester/binary
+        size limits, what this method does and doesn't cover, and how to create a group first.</p>
     </section>
 
     <section id="step-registry">
@@ -744,6 +783,87 @@ FirebaseApp fbApp = registry.GetApp(<span class="str">"acme-prod"</span>); <span
           package touches <code>FirebaseAdmin</code> — everything else on this page is a different plane
           (management, not runtime).</p>
       </div>
+    </section>
+
+    <section id="appdistribution-reference">
+      <h2><span class="num">·</span>App Distribution, in full</h2>
+      <p>App Distribution is Firebase's pre-release build channel: get an APK/AAB/IPA to trusted
+        testers fast, no app-store review, no SDK required on the tester's device to receive it —
+        <a href="https://firebase.google.com/docs/app-distribution">per Firebase's own docs</a>.
+        This section covers everything about the product, then draws a hard line around the small
+        slice of it <code>AppDistribution.UploadAsync</code> actually implements.</p>
+
+      <h3>Real limits (not costs — these apply on Spark and Blaze alike)</h3>
+      <p>Sourced from <a href="https://firebase.google.com/docs/app-distribution/troubleshooting">Firebase's App Distribution troubleshooting/limits page</a>, checked for this revision:</p>
+      <table>
+        <thead><tr><th>Limit</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Testers per Firebase project</td><td>500 (no-cost limit increase available)</td></tr>
+          <tr><td>Testers per group</td><td>200</td></tr>
+          <tr><td>Max binary size (APK/AAB/IPA)</td><td>2048 MiB (~2 GB)</td></tr>
+          <tr><td>Releases retained per app</td><td>Up to 1,000 — oldest auto-deleted beyond that</td></tr>
+          <tr><td>Release retention period</td><td>150 days</td></tr>
+        </tbody>
+      </table>
+      <div class="callout warn">
+        <div class="label">Not enforced client-side</div>
+        <p>This package validates that <code>binaryPath</code> and the app object aren't
+          null/empty (see <a href="#errors">Error handling</a>) but does <strong>not</strong>
+          check file size, tester counts, or release counts against the limits above before
+          sending the request — Google's own API returns its own error if you exceed one, and
+          that error surfaces as a normal <code>FirebaseManagementException</code>, not a special
+          typed one.</p>
+      </div>
+
+      <h3>What this package implements</h3>
+      <p><code>AppDistributionClient</code> wraps exactly three App Distribution operations, in the
+        one fixed order the API requires — this is deliberately a thin slice of a much larger API:</p>
+      <ol>
+        <li><strong>Upload</strong> — a single-shot, non-chunked binary upload (confirmed against
+          two independent sources during this package's research: <code>firebase-tools</code> and
+          the official fastlane plugin — see <a href="research-findings.md">research-findings.md</a>,
+          Q3). Addressed by project <em>number</em>, not id — which is why <code>AndroidApp</code>/
+          <code>IosApp</code> carry <code>ProjectNumber</code> internally, so you never have to.
+          Result tells you whether the exact binary was <strong>Created</strong> as a new release,
+          <strong>Updated</strong> an existing one, or was <strong>Unmodified</strong> (App
+          Distribution dedupes identical binaries — re-uploading the same bytes is a safe no-op).</li>
+        <li><strong>Release notes</strong> — a follow-up call, skipped entirely (no error) if you
+          don't pass <code>notes</code>.</li>
+        <li><strong>Distribute</strong> — sends to tester <em>groups</em> by alias, skipped
+          entirely (no error) if you don't pass <code>groups</code>.</li>
+      </ol>
+
+      <h3>What this package does <em>not</em> implement</h3>
+      <p>App Distribution's real API surface is considerably bigger than upload/notes/distribute.
+        None of the following are reachable through this package — they're one-time setup tasks
+        better done through the Firebase Console or <code>firebase-tools</code> directly, not
+        something a provisioning library needs to automate per the rest of this package's
+        management-only scope:</p>
+      <ul>
+        <li><strong>Creating or deleting testers and groups.</strong> <code>UploadAsync</code>'s
+          <code>groups</code> parameter takes existing group <em>aliases</em> — the group itself
+          must already exist. Create one once via Console (Release &amp; Monitor → App
+          Distribution → Testers &amp; Groups) or <code>firebase appdistribution:group:create</code>
+          via <code>firebase-tools</code>.</li>
+        <li><strong>Distributing to individual tester emails.</strong> App Distribution's own
+          <code>:distribute</code> call accepts both <code>testerEmails</code> and
+          <code>groupAliases</code> — this package only exposes the group-alias half, matching its
+          target public API. If you need per-email targeting without a group, this package doesn't
+          reach it today.</li>
+        <li><strong>Tester feedback reports.</strong> App Distribution collects in-app tester
+          feedback (screenshots, comments); reading or deleting those reports isn't wrapped here.</li>
+        <li><strong>AI-driven / scripted release tests.</strong> App Distribution's newer
+          automated-testing surface (login credentials, device executions, AI-directed test runs)
+          is a separate, alpha-tier API this package doesn't touch at all.</li>
+        <li><strong>Listing or deleting past releases.</strong> No <code>ListReleasesAsync</code>
+          or equivalent exists — the 1,000-release/150-day limits above are Google's own cleanup,
+          not something you manage through this package.</li>
+      </ul>
+
+      <h3>Pricing</h3>
+      <p>Free, unlimited, on Spark or Blaze — no billing account needed
+        (<a href="https://firebase.google.com/pricing">firebase.google.com/pricing</a> lists no
+        cost for App Distribution). The table above is about capacity, not money.</p>
     </section>
 
     <section id="errors">
@@ -830,10 +950,10 @@ FirebaseApp fbApp = registry.GetApp(<span class="str">"acme-prod"</span>); <span
           gets a project to the point where those products <em>could</em> be enabled.</li>
         <li>No CLI ships with this package, and it holds no state/job-runner of its own — you own
           orchestration and retries at the level of "did I already call this."</li>
-        <li>Max App Distribution binary size is not validated client-side — Google's own limits apply and
-          surface as a normal API error if exceeded.</li>
-        <li>App Distribution tester groups are capped at 200 testers each by Google; not separately
-          enforced here.</li>
+        <li>App Distribution's real limits (2048 MiB max binary, 200 testers/group, 500/project,
+          1,000 releases/app) are not validated client-side — see
+          <a href="#appdistribution-reference">App Distribution, in full</a> for the sourced
+          numbers; Google's own API returns its own error if you exceed one.</li>
       </ul>
       <p>See <a href="verification-report.md">verification-report.md</a> for a full independent audit of
         this package against its design brief, including what's proven by tests versus what's implemented

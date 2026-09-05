@@ -246,8 +246,11 @@ Covered above.
 |---|---|---|
 | Keys per service account | **10** | `docs.cloud.google.com/iam/quotas`, checked 2026-09-05, exact: "Service account keys for a service account: 10" |
 | Service accounts per project | Variable per-project quota, no fixed number | same source |
-| App Distribution testers per group | **200** | Firebase App Distribution troubleshooting docs |
-| Max binary size | Not conclusively found in this pass — Firebase docs state large binaries may be rejected but no longer publish a fixed byte ceiling as of this check; **do not hardcode a byte limit in validation**, let the API reject and surface its own error instead |
+| App Distribution testers per project | **500** | `firebase.google.com/docs/app-distribution/troubleshooting`, checked 2026-09-06, exact: "Add a maximum of 500 testers to a Firebase project" — no-cost limit increase available |
+| App Distribution testers per group | **200** | same source, exact: "Add a maximum of 200 testers to an App Distribution group" |
+| App Distribution max binary size | **2048 MiB (~2 GB)**, applies to APK/AAB/IPA alike | same source. **Correction:** an earlier pass of this document reported this as "not conclusively found" — resolved 2026-09-06 by fetching the troubleshooting page directly. Still **not hardcoded in client-side validation** (see `AppDistributionClient`) — the API's own rejection is the enforcement, consistent with the rest of the package's error-handling design. |
+| App Distribution releases retained per app | **1,000**, oldest auto-deleted beyond that | same source |
+| App Distribution release retention | **150 days** | same source |
 
 ---
 
