@@ -211,6 +211,7 @@
       <h1>Firebase.Management — Integration Guide</h1>
       <p class="lede">Provision and manage many Firebase projects — create projects, register apps, mint service account keys, upload builds — from one Google credential.</p>
       <div class="badges">
+        <span class="badge">NuGet id: fire_master</span>
         <span class="badge">netstandard2.0</span>
         <span class="badge">GoogleCredential-only auth</span>
         <span class="badge">no network in unit tests</span>
@@ -235,6 +236,15 @@
       <pre><code>dotnet add package fire_master</code></pre>
       <p>The package targets <code>netstandard2.0</code>, so it works from .NET Framework 4.6.2+, .NET 6+,
         or anything else that can consume a netstandard2.0 library.</p>
+      <div class="callout note">
+        <div class="label">NuGet id vs. namespace</div>
+        <p>The published NuGet package id is <code>fire_master</code> — that's what goes in
+          <code>dotnet add package</code> and your <code>.csproj</code>'s <code>&lt;PackageReference&gt;</code>.
+          The library's C# namespace and type names (<code>Firebase.Management</code>,
+          <code>FirebaseManagementClient</code>, etc.) are unchanged — only the package identity was renamed,
+          not the code you write against it. Every <code>using</code> and type name on this page is exactly
+          what you'll type in your own project.</p>
+      </div>
     </section>
 
     <section id="auth">
