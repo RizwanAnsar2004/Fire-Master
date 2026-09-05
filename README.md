@@ -9,7 +9,7 @@ is the missing management layer that sits next to it, not on top of it.
 ## Install
 
 ```
-dotnet add package Firebase.Management
+dotnet add package fire_master
 ```
 
 ## Quickstart
