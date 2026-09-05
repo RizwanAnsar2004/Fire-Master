@@ -58,7 +58,20 @@ namespace Firebase.Management.Internal
         {
             if (statusCode == HttpStatusCode.Conflict)
             {
-                return new ProjectIdUnavailableException(message, statusCode, reason);
+                // 409 is overloaded across these APIs: "ALREADY_EXISTS" (a real create
+                // conflict — ids are globally unique) is a completely different situation
+                // from "ABORTED" (a setIamPolicy etag conflict from concurrent writers,
+                // which the caller is expected to retry, not treat as an unavailable id).
+                // firebase-tools checks status code alone for project creation with no
+                // reason string available (see docs/research-findings.md, Q6), so an
+                // absent/unparsed reason still defaults to the create-conflict case; an
+                // explicit "ABORTED" is the one value that must NOT be treated that way.
+                if (reason != "ABORTED")
+                {
+                    return new ProjectIdUnavailableException(message, statusCode, reason);
+                }
+
+                return new FirebaseManagementException(message, statusCode, reason);
             }
 
             if (statusCode == HttpStatusCode.Forbidden)

@@ -68,6 +68,43 @@ namespace Firebase.Management.Tests
         }
 
         [Fact]
+        public async Task CreateAsync_WithBillingAccount_LinksBillingBeforeEnablingServices()
+        {
+            var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.OK, Fixtures.Load("operation-pending.json"))          // CRM projects.create
+                .EnqueueJson(HttpStatusCode.OK, Fixtures.Load("operation-done-project.json"))     // CRM operations.get
+                .EnqueueJson(HttpStatusCode.OK, "{\"name\":\"projects/acme-prod/billingInfo\",\"projectId\":\"acme-prod\",\"billingAccountName\":\"billingAccounts/01ABCD-234567-89EFAB\",\"billingEnabled\":true}") // CloudBilling updateBillingInfo
+                .EnqueueJson(HttpStatusCode.OK, Fixtures.Load("operation-done-batch-enable.json")) // serviceusage batchEnable
+                .EnqueueJson(HttpStatusCode.OK, Fixtures.Load("operation-done-add-firebase.json")); // firebase addFirebase
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            var project = await client.Projects.CreateAsync(new CreateProjectRequest
+            {
+                ProjectId = "acme-prod",
+                BillingAccount = "01ABCD-234567-89EFAB",
+            }, CancellationToken.None);
+
+            Assert.Equal("acme-prod", project.ProjectId);
+            Assert.Equal(5, handler.Requests.Count);
+            // The billing call is the 3rd request, between the CRM create/poll pair and batchEnable.
+            Assert.Contains("billingInfo", handler.Requests[2].RequestUri!.ToString());
+        }
+
+        [Fact]
+        public async Task CreateAsync_ProjectIdTakenByAnotherCaller_ThrowsProjectIdUnavailable()
+        {
+            var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.Conflict, Fixtures.Load("error-project-id-taken.json")) // CRM projects.create -> 409
+                .EnqueueJson(HttpStatusCode.Forbidden, "{\"error\":{\"code\":403,\"message\":\"The caller does not have permission\",\"status\":\"PERMISSION_DENIED\"}}"); // CRM projects.get -> not ours
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            await Assert.ThrowsAsync<Firebase.Management.Exceptions.ProjectIdUnavailableException>(() =>
+                client.Projects.CreateAsync(new CreateProjectRequest { ProjectId = "acme-prod" }, CancellationToken.None));
+
+            Assert.Equal(2, handler.Requests.Count);
+        }
+
+        [Fact]
         public async Task ListAsync_PaginatesInternally()
         {
             var handler = new FakeHttpMessageHandler()

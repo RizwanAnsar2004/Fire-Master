@@ -1,3 +1,4 @@
+using System;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -46,6 +47,26 @@ namespace Firebase.Management.Tests
 
             Assert.Equal("acme-prod", project.ProjectId);
             Assert.Empty(handler.Requests); // no GET needed: the initial operation was already done.
+        }
+
+        [Fact]
+        public async Task PollJsonOperationAsync_NeverFinishes_GivesUpAfterTimeout()
+        {
+            // Every poll comes back pending, forever. A poller with a short timeout must
+            // give up rather than loop indefinitely.
+            var handler = new FakeHttpMessageHandler();
+            for (var i = 0; i < 20; i++)
+            {
+                handler.EnqueueJson(HttpStatusCode.OK, Fixtures.Load("operation-pending.json"));
+            }
+            var transport = new ManagementApiTransport(new HttpClient(handler), FakeCredential());
+            var poller = new OperationPoller(pollInterval: TimeSpan.FromMilliseconds(5), timeout: TimeSpan.FromMilliseconds(50));
+
+            var url = $"{ManagementApiTransport.FirebaseManagementBaseUrl}/operations/firebase.xyz-999";
+            var ex = await Assert.ThrowsAsync<Firebase.Management.Exceptions.FirebaseManagementException>(() =>
+                poller.PollJsonOperationAsync<FirebaseProject>(transport, url, CancellationToken.None));
+
+            Assert.Contains("Timed out", ex.Message);
         }
 
         [Fact]

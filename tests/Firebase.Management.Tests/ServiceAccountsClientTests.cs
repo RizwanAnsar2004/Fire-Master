@@ -51,6 +51,29 @@ namespace Firebase.Management.Tests
         }
 
         [Fact]
+        public async Task ProvisionAsync_EtagConflictOnEveryAttempt_ThrowsGenericException_NotProjectIdUnavailable()
+        {
+            var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.OK, Fixtures.Load("service-account.json")); // serviceAccounts.create
+            for (var i = 0; i < 5; i++)
+            {
+                handler
+                    .EnqueueJson(HttpStatusCode.OK, Fixtures.Load("get-iam-policy.json"))
+                    .EnqueueJson(HttpStatusCode.Conflict, Fixtures.Load("error-etag-conflict.json"));
+            }
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            var ex = await Assert.ThrowsAsync<Firebase.Management.Exceptions.FirebaseManagementException>(() =>
+                client.ServiceAccounts.ProvisionAsync("acme-prod", "app-admin", new[] { Roles.FirebaseSdkAdmin }, CancellationToken.None));
+
+            // The bug this test guards against: an exhausted etag-conflict retry must not be
+            // reported as "project id unavailable" — that's a different, unrelated failure.
+            Assert.IsNotType<Firebase.Management.Exceptions.ProjectIdUnavailableException>(ex);
+            Assert.Contains("after 5 attempts", ex.Message);
+            Assert.Equal(1 + 5 * 2, handler.Requests.Count);
+        }
+
+        [Fact]
         public async Task ProvisionAsync_KeyCreationDisabled_ThrowsTypedException()
         {
             var handler = new FakeHttpMessageHandler()

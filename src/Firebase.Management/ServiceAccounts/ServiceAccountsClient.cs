@@ -170,9 +170,14 @@ namespace Firebase.Management.ServiceAccounts
                         .ExecuteAsync(cancellationToken).ConfigureAwait(false);
                     return;
                 }
-                catch (Google.GoogleApiException ex) when (ex.HttpStatusCode == HttpStatusCode.Conflict && attempt < MaxPolicyUpdateAttempts - 1)
+                catch (Google.GoogleApiException ex) when (ex.HttpStatusCode == HttpStatusCode.Conflict)
                 {
                     // "There were concurrent policy changes" (etag mismatch) — re-read, re-append, retry.
+                    // Swallowed regardless of which attempt this is: the loop itself is the
+                    // retry budget, and falling through to the dedicated exception below (not
+                    // the generic Conflict mapping, which means something else entirely for
+                    // project/app/service-account creation) is what makes exhaustion here
+                    // distinguishable from "id already taken" by a caller catching exceptions.
                 }
                 catch (Google.GoogleApiException ex)
                 {

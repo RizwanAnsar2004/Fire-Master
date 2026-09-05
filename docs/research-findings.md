@@ -253,23 +253,38 @@ Covered above.
 
 ## Fixtures captured
 
-Real discovery-document schema shapes were used to hand-write representative
-JSON fixtures (not copied from any proprietary source — discovery docs are
-public API contracts) under `tests/Firebase.Management.Tests/Fixtures/`:
+**Correction (post-audit, see `docs/verification-report.md` Blocking defect
+#3): this section previously listed two files that were never actually
+created (`project-create-response.json`, `retry-429-then-success.json`) and
+misspelled a third, while omitting 9 of the 15 files the test suite actually
+uses. The list below is regenerated directly from
+`ls tests/Firebase.Management.Tests/Fixtures/` rather than from memory.**
 
-- `operation-pending.json`, `operation-done-project.json` — LRO pending →
-  done pair for project creation.
-- `project-create-response.json` — completed `FirebaseProject` embedded in a
-  done operation.
-- `retry-429-then-success.json` — documents the two responses the fake
-  handler plays back for the retry test (429 body + eventual 200).
-- `error-key-creation-disabled.json` — 403 body shaped like the org-policy
-  violation described above.
-- `error-etag-conflict.json` then `setIamPolicy-success.json` — 409 ABORTED
-  body followed by a successful policy write.
+All fixtures were hand-written from the discovery-document schemas above and
+from the `firebase-tools`/fastlane research (not copied from any proprietary
+source — discovery docs are public API contracts, and Rule 1 forbids porting
+implementation code, not describing its shapes). **None were captured from a
+live API call** — see the "Residual doubt" section of
+`docs/verification-report.md` for what that means for how much these tests
+can actually prove.
 
-(Built by hand from the discovery-document schemas above; no `firebase-tools`
-code or captured response bytes were copied — see Rule 1.)
+| File | Represents |
+|---|---|
+| `operation-pending.json` | An LRO with `done: false` — reused across the project-create, upload, and generic poll tests as the "not finished yet" response. |
+| `operation-done-project.json` | An LRO with `done: true` wrapping a Cloud Resource Manager `Project` — the project-create poll's terminal response. |
+| `operation-done-add-firebase.json` | An LRO with `done: true` wrapping a `FirebaseProject` (with `projectNumber`) — `addFirebase`'s terminal response. |
+| `operation-done-batch-enable.json` | An LRO already `done: true` in its initial POST response — models Service Usage's `batchEnable` returning done synchronously. |
+| `operation-done-android-app.json` | An LRO with `done: true` wrapping an `AndroidApp` — `androidApps.create`'s terminal response. |
+| `operation-done-upload-release.json` | An LRO with `done: true` wrapping App Distribution's `UploadReleaseResponse` (`result` + `release`). |
+| `android-app-config.json` | `androidApps.getConfig`'s base64-wrapped config artifact response. |
+| `error-429-quota.json` | A 429 `RESOURCE_EXHAUSTED` body — proves the transport's retry-then-succeed and retry-cap-then-throw behavior. |
+| `error-project-id-taken.json` | A 409 `ALREADY_EXISTS` body — reused for every "this 409 means the resource already exists" idempotency test (project, service account, Android app, addFirebase). |
+| `error-etag-conflict.json` | A 409 `ABORTED` body — `setIamPolicy`'s concurrent-modification response; the one 409 that must **not** be treated as "already exists" (see the exception-mapper fix in `docs/verification-report.md`). |
+| `error-key-creation-disabled.json` | A 403 `PERMISSION_DENIED` body naming the `iam.disableServiceAccountKeyCreation` constraint in its message. Its `errors[]` entry deliberately carries no `reason` field — the original draft included an invented `"IAM_PROJECT_ORGANIZATION_POLICY_VIOLATION"` value with no source anywhere in this document, flagged and removed per the audit. |
+| `get-iam-policy.json` | A Resource Manager `Policy` — the "current policy" half of the `getIamPolicy`/`setIamPolicy` read-modify-write. |
+| `set-iam-policy-success.json` | The `Policy` returned after a successful `setIamPolicy` write (with the new role binding present). |
+| `service-account.json` | An IAM `ServiceAccount` — `serviceAccounts.create`/`.get`'s response. |
+| `service-account-key.json` | An IAM `ServiceAccountKey` with a base64 `privateKeyData` payload (a synthetic, clearly-fake key body, not a real credential). |
 
 ---
 
@@ -286,6 +301,19 @@ code or captured response bytes were copied — see Rule 1.)
 3. **Error `reason` strings** (Q6): corroborated from secondary sources only
    for quota-exceeded and key-creation-disabled; flagged as an open item to
    revisit rather than silently presented as verified fact.
+4. **409 is not one signal, it's (at least) two** (Q6, added post-audit): the
+   original implementation mapped every HTTP 409 straight to
+   `ProjectIdUnavailableException`, on the theory (accurately reported above)
+   that status code alone is what `firebase-tools` checks for project
+   creation. That reasoning doesn't extend to `setIamPolicy`, whose 409s are
+   `ABORTED` etag conflicts, not "already exists" — the independent audit in
+   `docs/verification-report.md` (Blocking defect #1) caught the exhausted
+   etag-conflict retry loop being mislabeled as an unavailable project id, and
+   traced it to exactly this conflation. Fixed: `ExceptionMapper` now checks
+   `status == "ABORTED"` before defaulting to the "already exists" case, and
+   `ServiceAccountsClient`'s retry loop swallows `Conflict` unconditionally
+   within its own budget so exhaustion reaches its own, correctly-labeled
+   exception instead of the generic 409 mapping.
 
 No finding in this pass invalidates a hard constraint. Proceeding to
 Milestone 1.

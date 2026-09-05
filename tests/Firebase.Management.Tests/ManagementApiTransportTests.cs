@@ -32,6 +32,22 @@ namespace Firebase.Management.Tests
         }
 
         [Fact]
+        public async Task GetAsync_RetriesOn503_ThenSucceeds()
+        {
+            var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.ServiceUnavailable, "{\"error\":{\"code\":503,\"message\":\"backend unavailable\",\"status\":\"UNAVAILABLE\"}}")
+                .EnqueueJson(HttpStatusCode.OK, Fixtures.Load("operation-done-add-firebase.json"));
+            var transport = new ManagementApiTransport(new HttpClient(handler), FakeCredential());
+
+            var operation = await transport.GetAsync<Operation>(
+                $"{ManagementApiTransport.FirebaseManagementBaseUrl}/operations/firebase.xyz-999",
+                CancellationToken.None);
+
+            Assert.True(operation.Done);
+            Assert.Equal(2, handler.Requests.Count);
+        }
+
+        [Fact]
         public async Task GetAsync_ExhaustsRetries_ThrowsTypedException()
         {
             var handler = new FakeHttpMessageHandler();
@@ -43,6 +59,11 @@ namespace Firebase.Management.Tests
 
             await Assert.ThrowsAsync<ProjectQuotaExceededException>(() =>
                 transport.GetAsync<Operation>($"{ManagementApiTransport.FirebaseManagementBaseUrl}/projects/acme-prod", CancellationToken.None));
+
+            // Exactly 5 attempts were made (the fake handler would have thrown "no response
+            // queued" on a 6th call, which would have surfaced as a different exception type
+            // and failed the ThrowsAsync assertion above) — this makes the retry cap explicit.
+            Assert.Equal(5, handler.Requests.Count);
         }
 
         [Fact]
