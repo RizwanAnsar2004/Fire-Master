@@ -213,6 +213,7 @@
       <li><a href="#install">Install &amp; target</a></li>
       <li><a href="#auth">Authentication</a></li>
       <li><a href="#gcp-setup">GCP setup</a></li>
+      <li><a href="#costs-quotas">Costs &amp; quotas</a></li>
       <li><a href="#wiring">Wiring up the client</a></li>
     </ul>
     <h2>Integration steps</h2>
@@ -505,6 +506,78 @@ gcloud billing accounts list    <span class="cm"># -> BILLING_ACCOUNT_ID, format
       <p>That's the whole one-time setup. Everything from here on — creating Firebase projects,
         registering apps, provisioning per-app service accounts, uploading builds — is ordinary
         use of the package, shown next.</p>
+    </section>
+
+    <section id="costs-quotas">
+      <h2><span class="num">·</span>Costs &amp; quotas</h2>
+
+      <div class="callout note">
+        <div class="label">Everything this package does is free, with or without billing attached</div>
+        <p>Creating a project, registering an app, minting a service-account key, uploading a
+          build to App Distribution — every one of these is a management-plane API call, not a
+          billed resource. Skip <code>CreateProjectRequest.BillingAccount</code> entirely and
+          every project stays on Firebase's free <strong>Spark</strong> plan; nothing here ever
+          generates a charge regardless. Source:
+          <a href="https://cloud.google.com/free">Google Cloud Free Program</a>,
+          <a href="https://firebase.google.com/pricing">Firebase Pricing</a>.</p>
+      </div>
+
+      <h3>Two separate project-creation quotas</h3>
+      <p>Google checks two different things when a project is created, confirmed by
+        <a href="https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects">Resource Manager's own docs</a>,
+        which state: <em>"If you create a project outside an organization resource, the quota on
+        your user account is used. If you are creating a project within an organization resource,
+        the quota on both your user account and the organization resource are checked."</em>
+        A Cloud Billing account separately has its own limit on how many projects can be linked to
+        it (<a href="https://docs.cloud.google.com/billing/docs/how-to/modify-project">Cloud Billing docs</a>).</p>
+      <div class="callout warn">
+        <div class="label">Correction — the exact default numbers aren't actually published</div>
+        <p>An earlier draft of this guide stated specific defaults ("25 projects per identity, 5
+          per billing account"). Checked directly against Google's own quota documentation for
+          this revision: <strong>Google does not publish a fixed default number</strong> for
+          either quota. Google's own wording is deliberately vague —
+          <a href="https://cloud.google.com/resource-manager/docs/limits">Resource Manager
+          limits</a> says only "the number of projects any user or service account can create is
+          limited," and explicitly ties the actual number to account history and anti-abuse
+          signals, not a fixed constant. The specific "25 / 5" figures are commonly reported by
+          other developers who hit the limit, not a number Google guarantees or documents — treat
+          them as a rough, unofficial order of magnitude if you see them elsewhere, not a
+          contract. What <em>is</em> confirmed and documented: the two quotas are checked
+          independently, and a project without <code>BillingAccount</code> set only touches the
+          identity-level one.</p>
+      </div>
+      <p>Either way, both quotas are free to request an increase for — the request itself has no
+        cost, via the Cloud Console's quota-increase flow.</p>
+
+      <h3>What the Spark (free) plan includes</h3>
+      <p>Numbers below are read directly from
+        <a href="https://firebase.google.com/pricing">firebase.google.com/pricing</a> (the
+        authoritative source — checked for this revision; third-party summaries of Firebase
+        pricing are common and not always current, as the correction above and one more below
+        demonstrate).</p>
+      <table>
+        <thead><tr><th>Product</th><th>Free (Spark) limit</th><th>Needs Blaze (billing)?</th></tr></thead>
+        <tbody>
+          <tr><td>Authentication</td><td>50,000 monthly active users</td><td>No</td></tr>
+          <tr><td>Firestore</td><td>1 GiB stored · 50K reads/day · 20K writes/day · 20K deletes/day · 10 GiB/month egress</td><td>No</td></tr>
+          <tr><td>Realtime Database</td><td>100 simultaneous connections · 1 GB stored · 10 GB/month transfer</td><td>No</td></tr>
+          <tr><td>Hosting</td><td>10 GB stored · 360 MB/day transfer</td><td>No</td></tr>
+          <tr><td>Cloud Functions</td><td>2M invocations/month · 400K GB-seconds · 200K CPU-seconds · 5 GB/month outbound</td><td><strong>No</strong> — available on Spark</td></tr>
+          <tr><td>Cloud Storage</td><td>5 GB stored · 1 GB/day downloads</td><td><strong>No</strong> — available on Spark</td></tr>
+          <tr><td>Crashlytics, Cloud Messaging, App Distribution</td><td>No stated limit</td><td>No</td></tr>
+          <tr><td>Phone number sign-in</td><td>First 10,000 verifications/month, then billed even on Spark</td><td>No, but billed past the free count</td></tr>
+        </tbody>
+      </table>
+      <div class="callout warn">
+        <div class="label">Another correction, caught the same way</div>
+        <p>Some third-party sources (not Firebase's own pricing page) claim Cloud Storage for
+          Firebase now requires Blaze regardless of usage. Checked directly against
+          <a href="https://firebase.google.com/pricing">Firebase's own pricing page</a> for this
+          revision: it currently lists Cloud Storage as available on Spark with the 5 GB free
+          limit shown above. If you see this contradicted elsewhere, trust
+          firebase.google.com/pricing over a blog post, and re-check it yourself — pricing pages
+          change without this document being updated in lockstep.</p>
+      </div>
     </section>
 
     <section id="wiring">
