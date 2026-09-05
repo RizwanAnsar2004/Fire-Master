@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Firebase.Management — Integration Guide</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161922;
+    --panel-border: #262b38;
+    --text: #dbe1ea;
+    --muted: #8b93a7;
+    --accent: #5aa9e6;
+    --accent-2: #7ee2b8;
+    --warn: #e6b95a;
+    --danger: #e67e7e;
+    --code-bg: #0b0d12;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    min-height: 100vh;
+  }
+  nav {
+    background: var(--panel);
+    border-right: 1px solid var(--panel-border);
+    padding: 24px 16px;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    overflow-y: auto;
+  }
+  nav h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 20px 0 8px;
+  }
+  nav h2:first-child { margin-top: 0; }
+  nav ul { list-style: none; margin: 0; padding: 0; }
+  nav a {
+    display: block;
+    color: var(--text);
+    text-decoration: none;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  nav a:hover { background: #1d2230; color: var(--accent); }
+  main { padding: 40px 56px 100px; max-width: 900px; }
+  header.hero {
+    margin-bottom: 40px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--panel-border);
+  }
+  header.hero h1 { margin: 0 0 8px; font-size: 32px; }
+  header.hero p.lede { color: var(--muted); font-size: 17px; margin: 0; }
+  .badges { margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #1d2230;
+    border: 1px solid var(--panel-border);
+    color: var(--muted);
+  }
+  section { margin: 48px 0; }
+  section > h2 {
+    font-size: 22px;
+    border-bottom: 1px solid var(--panel-border);
+    padding-bottom: 10px;
+    margin-bottom: 18px;
+  }
+  section > h2 .num {
+    display: inline-block;
+    width: 26px; height: 26px;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #071018;
+    text-align: center;
+    line-height: 26px;
+    font-size: 14px;
+    font-weight: 700;
+    margin-right: 10px;
+  }
+  h3 { font-size: 17px; margin: 28px 0 10px; color: var(--accent-2); }
+  p { margin: 10px 0; }
+  a { color: var(--accent); }
+  code {
+    font-family: var(--mono);
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 13px;
+    color: #f0c674;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font-size: 13px;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    color: var(--text);
+  }
+  .kw { color: #c586c0; }
+  .ty { color: #4ec9b0; }
+  .str { color: #ce9178; }
+  .cm { color: #6a9955; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    margin: 12px 0;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--panel-border);
+    vertical-align: top;
+  }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .callout {
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin: 16px 0;
+    border: 1px solid var(--panel-border);
+    background: #131722;
+  }
+  .callout.note { border-left: 4px solid var(--accent); }
+  .callout.warn { border-left: 4px solid var(--warn); }
+  .callout.danger { border-left: 4px solid var(--danger); }
+  .callout p:first-child { margin-top: 0; }
+  .callout p:last-child { margin-bottom: 0; }
+  .callout .label { font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 6px; }
+  .step {
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    gap: 12px;
+    margin: 18px 0;
+  }
+  .step .dot {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    background: #1d2230;
+    border: 1px solid var(--panel-border);
+    color: var(--accent-2);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  footer {
+    max-width: 900px;
+    padding: 0 56px 60px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    nav { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--panel-border); }
+    main, footer { padding: 32px 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav>
+    <h2>Firebase.Management</h2>
+    <ul>
+      <li><a href="#overview">Overview</a></li>
+      <li><a href="#install">Install &amp; target</a></li>
+      <li><a href="#auth">Authentication</a></li>
+      <li><a href="#wiring">Wiring up the client</a></li>
+    </ul>
+    <h2>Integration steps</h2>
+    <ul>
+      <li><a href="#step-projects">1. Create a project</a></li>
+      <li><a href="#step-apps">2. Register an app</a></li>
+      <li><a href="#step-config">3. Download config</a></li>
+      <li><a href="#step-serviceaccounts">4. Provision a service account</a></li>
+      <li><a href="#step-distribution">5. Upload a build</a></li>
+      <li><a href="#step-registry">6. Bridge to FirebaseAdmin</a></li>
+    </ul>
+    <h2>Reference</h2>
+    <ul>
+      <li><a href="#errors">Error handling</a></li>
+      <li><a href="#idempotency">Idempotency &amp; retries</a></li>
+      <li><a href="#limits">Known limits &amp; open items</a></li>
+      <li><a href="#testing">Testing your integration</a></li>
+    </ul>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <h1>Firebase.Management — Integration Guide</h1>
+      <p class="lede">Provision and manage many Firebase projects — create projects, register apps, mint service account keys, upload builds — from one Google credential.</p>
+      <div class="badges">
+        <span class="badge">netstandard2.0</span>
+        <span class="badge">GoogleCredential-only auth</span>
+        <span class="badge">no network in unit tests</span>
+        <span class="badge">v0.1.0</span>
+      </div>
+    </header>
+
+    <section id="overview">
+      <h2><span class="num">·</span>Overview</h2>
+      <p>
+        <code>FirebaseAdmin</code> is runtime-only and single-project: it cannot create a project, mint a
+        service-account key, or upload a build. <code>Firebase.Management</code> is the layer above it —
+        the thing a provisioning pipeline, a "spin up a project per customer" SaaS, or an internal tool
+        calls before it ever hands a project off to <code>FirebaseAdmin</code>.
+      </p>
+      <p>Everything below assumes you already have the package referenced and a Google credential with
+        the right IAM roles to create projects and manage IAM policy on the target organization/folder.</p>
+    </section>
+
+    <section id="install">
+      <h2><span class="num">·</span>Install &amp; target</h2>
+      <pre><code>dotnet add package Firebase.Management</code></pre>
+      <p>The package targets <code>netstandard2.0</code>, so it works from .NET Framework 4.6.2+, .NET 6+,
+        or anything else that can consume a netstandard2.0 library.</p>
+    </section>
+
+    <section id="auth">
+      <h2><span class="num">·</span>Authentication</h2>
+      <p>The <em>only</em> credential type this package accepts anywhere in its public API is
+        <code>Google.Apis.Auth.OAuth2.GoogleCredential</code> — never a file path, never a raw JSON
+        string. Construct it however fits your environment, then hand the object to the client:</p>
+      <pre><code><span class="cm">// From a downloaded service-account key file</span>
+<span class="kw">var</span> credential = GoogleCredential.FromFile(<span class="str">"provisioner.json"</span>);
+
+<span class="cm">// Or Application Default Credentials (local dev, or a GCE/GKE/Cloud Run metadata server)</span>
+<span class="kw">var</span> credential = <span class="kw">await</span> GoogleCredential.GetApplicationDefaultAsync();
+
+<span class="cm">// Or Workload Identity Federation, impersonation, etc. — anything that produces a GoogleCredential.</span></code></pre>
+      <div class="callout note">
+        <div class="label">Which identity needs which roles</div>
+        <p>The credential you pass in needs, at minimum: <code>resourcemanager.projects.create</code> on
+          the target organization/folder, <code>serviceusage.services.enable</code> and
+          <code>firebase.projects.update</code> on projects it creates, and
+          <code>resourcemanager.projects.setIamPolicy</code> / <code>iam.serviceAccounts.create</code> /
+          <code>iam.serviceAccountKeys.create</code> if you'll call
+          <a href="#step-serviceaccounts"><code>ServiceAccounts.ProvisionAsync</code></a>. In practice this
+          usually means a project-creator service account with <code>roles/resourcemanager.projectCreator</code>
+          plus <code>roles/resourcemanager.organizationAdmin</code> or a narrower custom role.</p>
+      </div>
+    </section>
+
+    <section id="wiring">
+      <h2><span class="num">·</span>Wiring up the client</h2>
+      <pre><code><span class="kw">var</span> firebase = <span class="kw">new</span> FirebaseManagementClient(credential);
+
+<span class="cm">// Or, to share your own HttpClient (proxy config, custom handler, DI lifetime, tests):</span>
+<span class="kw">var</span> firebase = <span class="kw">new</span> FirebaseManagementClient(credential, httpClient);</code></pre>
+      <p>One <code>FirebaseManagementClient</code> instance is reusable for the lifetime of your process —
+        it exposes four sub-clients as properties: <code>.Projects</code>, <code>.Apps</code>,
+        <code>.ServiceAccounts</code>, and <code>.AppDistribution</code>. Register it as a singleton in DI
+        if your host framework has one.</p>
+      <div class="callout warn">
+        <div class="label">Own the <code>HttpClient</code> lifetime yourself</div>
+        <p>If you pass your own <code>HttpClient</code>, you own disposing it. The single-argument
+          constructor creates one internally and keeps it for the client's lifetime — don't call it per
+          request.</p>
+      </div>
+    </section>
+
+    <h2 style="border:none;margin:56px 0 8px;font-size:26px;">Integration steps</h2>
+    <p style="color:var(--muted);margin-top:0;">A complete provisioning flow, in the order you'd actually call it.</p>
+
+    <section id="step-projects">
+      <h2><span class="num">1</span>Create a project</h2>
+      <pre><code>FirebaseProject project = <span class="kw">await</span> firebase.Projects.CreateAsync(<span class="kw">new</span> CreateProjectRequest
+{
+    ProjectId      = <span class="str">"acme-prod"</span>,        <span class="cm">// 6–30 chars, globally unique, immutable</span>
+    DisplayName    = <span class="str">"Acme"</span>,
+    Organization   = <span class="str">"123456789"</span>,        <span class="cm">// numeric org (or folder) id — omit for a standalone project</span>
+    BillingAccount = <span class="str">"01ABCD-234567-89EFAB"</span>, <span class="cm">// omit to skip billing linkage entirely (not an error)</span>
+}, cancellationToken);</code></pre>
+      <p>This one call chains four Google API calls and polls each to completion internally: Cloud
+        Resource Manager project create, an optional Cloud Billing link, Service Usage's
+        <code>batchEnable</code> for the Firebase and App Distribution APIs, and Firebase Management's
+        <code>addFirebase</code>. You never see the intermediate long-running operations — you get back a
+        finished <code>FirebaseProject</code> with both <code>ProjectId</code> and <code>ProjectNumber</code>
+        populated.</p>
+      <div class="callout note">
+        <div class="label">Safe to retry</div>
+        <p>Project creation is irreversible and consumes a quota that takes real effort to raise, so
+          <code>CreateAsync</code> is idempotent: calling it again with the same <code>ProjectId</code> —
+          whether the first call fully succeeded, partially succeeded, or you just don't know — returns the
+          existing project instead of throwing. Catch <code>ProjectIdUnavailableException</code> only if you
+          need to detect "someone <em>else</em> already owns this id" (see <a href="#errors">Error handling</a>).</p>
+      </div>
+      <h3>Listing and deleting</h3>
+      <pre><code><span class="kw">await foreach</span> (FirebaseProject p <span class="kw">in</span> firebase.Projects.ListAsync(cancellationToken))
+{
+    <span class="cm">// pagination is handled for you</span>
+}
+
+<span class="kw">await</span> firebase.Projects.DeleteAsync(<span class="str">"acme-prod"</span>, cancellationToken);</code></pre>
+      <div class="callout warn">
+        <div class="label">Deletion is a 30-day soft delete</div>
+        <p>A deleted project stays in a recoverable state — and keeps counting against your project-creation
+          quota — for 30 days before permanent deletion.</p>
+      </div>
+    </section>
+
+    <section id="step-apps">
+      <h2><span class="num">2</span>Register an app</h2>
+      <pre><code>AndroidApp app = <span class="kw">await</span> firebase.Apps.CreateAndroidAsync(
+    project.ProjectId, <span class="str">"com.acme.app"</span>, <span class="str">"Acme Android"</span>, cancellationToken);
+
+IosApp ios = <span class="kw">await</span> firebase.Apps.CreateIosAsync(
+    project.ProjectId, <span class="str">"com.acme.app"</span>, <span class="str">"Acme iOS"</span>, cancellationToken);
+
+WebApp web = <span class="kw">await</span> firebase.Apps.CreateWebAsync(
+    project.ProjectId, <span class="str">"Acme Web"</span>, cancellationToken);</code></pre>
+      <p>Same idempotency rule: calling <code>CreateAndroidAsync</code> again with a package name that's
+        already registered returns the existing app rather than throwing.</p>
+      <div class="callout note">
+        <div class="label">Why <code>AndroidApp</code>/<code>IosApp</code> matter beyond their id</div>
+        <p>App Distribution addresses apps by Firebase <em>project number</em>, not project id — a detail
+          most consumers shouldn't have to know. The app objects returned here carry that number internally
+          (derived from the app id itself, which is formatted <code>1:{projectNumber}:{platform}:{hash}</code>),
+          so <a href="#step-distribution"><code>AppDistribution.UploadAsync(app, ...)</code></a> just takes the
+          app object and handles the rest.</p>
+      </div>
+    </section>
+
+    <section id="step-config">
+      <h2><span class="num">3</span>Download the config artifact</h2>
+      <pre><code><span class="ty">byte</span>[] googleServicesJson = <span class="kw">await</span> firebase.Apps.GetConfigAsync(app, cancellationToken);
+<span class="ty">byte</span>[] googleServiceInfoPlist = <span class="kw">await</span> firebase.Apps.GetConfigAsync(ios, cancellationToken);
+
+<span class="kw">await</span> File.WriteAllBytesAsync(<span class="str">"google-services.json"</span>, googleServicesJson);</code></pre>
+      <p>Returns the raw bytes of <code>google-services.json</code>, <code>GoogleService-Info.plist</code>,
+        or the web config object, decoded from the API's base64 response. Write it wherever your build
+        pipeline expects it.</p>
+    </section>
+
+    <section id="step-serviceaccounts">
+      <h2><span class="num">4</span>Provision a service account and key</h2>
+      <pre><code>ServiceAccountKey key = <span class="kw">await</span> firebase.ServiceAccounts.ProvisionAsync(
+    project.ProjectId, <span class="str">"app-admin"</span>, <span class="kw">new</span>[] { Roles.FirebaseSdkAdmin }, cancellationToken);
+
+<span class="cm">// key.PrivateKeyJson is the full service-account key JSON — store it yourself,</span>
+<span class="cm">// e.g. in a secret manager. This package never persists it for you.</span>
+<span class="kw">await</span> _secretStore.SaveAsync(project.ProjectId, key.PrivateKeyJson);</code></pre>
+      <p>One call does three things: creates the service account (or reuses it if <code>"app-admin"</code>
+        already exists under this project), grants it the given roles on the project — via a
+        <code>getIamPolicy</code> → append → <code>setIamPolicy</code> read-modify-write, retried
+        automatically if a concurrent writer causes an etag conflict — then mints a fresh key.</p>
+      <div class="step">
+        <div class="dot">i</div>
+        <div>
+          <strong>The key never gets logged.</strong> <code>ServiceAccountKey</code> marks
+          <code>PrivateKeyJson</code> with <code>[JsonIgnore]</code> and overrides <code>ToString()</code> to
+          print <code>&lt;redacted&gt;</code> — serializing or interpolating the object into a log line
+          cannot leak the key by accident. You still have to store it deliberately; that's on you.
+        </div>
+      </div>
+      <h3>Rotating keys</h3>
+      <pre><code><span class="kw">await foreach</span> (ServiceAccountKeyMetadata meta <span class="kw">in</span>
+    firebase.ServiceAccounts.ListKeysAsync(key.ServiceAccountName, cancellationToken))
+{
+    <span class="kw">if</span> (meta.Name != key.KeyName && meta.ValidAfterTime &lt; cutoff)
+    {
+        <span class="kw">await</span> firebase.ServiceAccounts.DeleteKeyAsync(meta.Name, cancellationToken);
+    }
+}</code></pre>
+      <div class="callout warn">
+        <div class="label">10-key cap</div>
+        <p>Google caps user-managed keys at 10 per service account. Rotate old keys out with
+          <code>DeleteKeyAsync</code> before minting new ones if you provision keys repeatedly for the same
+          account.</p>
+      </div>
+    </section>
+
+    <section id="step-distribution">
+      <h2><span class="num">5</span>Upload a build to App Distribution</h2>
+      <pre><code>AppDistributionRelease release = <span class="kw">await</span> firebase.AppDistribution.UploadAsync(
+    app, <span class="str">"./app-release.apk"</span>,
+    groups: <span class="kw">new</span>[] { <span class="str">"qa"</span> },
+    notes: <span class="str">"build 42"</span>,
+    cancellationToken: cancellationToken);
+
+Console.WriteLine($<span class="str">"{release.Outcome}: {release.TestingUri}"</span>);</code></pre>
+      <p>Uploads the binary (a single-shot upload, not chunked — the whole file goes up in one request),
+        waits for it to finish processing, optionally sets release notes, then optionally distributes to
+        the named tester groups — all three steps in the order App Distribution requires. Skips the notes
+        and/or distribute steps entirely (no error) if you don't pass them.</p>
+      <p><code>release.Outcome</code> tells you whether the upload created a new release, updated an
+        existing one (e.g. Android re-signed an AAB), or was a no-op because the exact binary was already
+        uploaded.</p>
+    </section>
+
+    <section id="step-registry">
+      <h2><span class="num">6</span>Bridge to <code>FirebaseAdmin</code> at runtime</h2>
+      <p>Once a project exists and you have a key for it, hand it to your runtime layer. If you're
+        juggling many projects in one process, <code>FirebaseAppRegistry</code> is a small, optional cache
+        that saves you writing this plumbing yourself:</p>
+      <pre><code><span class="kw">var</span> registry = <span class="kw">new</span> FirebaseAppRegistry(projectId =&gt; LoadStoredCredential(projectId));
+
+FirebaseApp fbApp = registry.GetApp(<span class="str">"acme-prod"</span>); <span class="cm">// cached after first call</span>
+<span class="kw">var</span> auth = FirebaseAuth.GetAuth(fbApp);   <span class="cm">// regular FirebaseAdmin usage from here</span></code></pre>
+      <div class="callout note">
+        <div class="label">Not a wrapper</div>
+        <p><code>GetApp</code> hands back a plain <code>FirebaseAdmin.FirebaseApp</code> — it doesn't wrap
+          or re-expose any of its members, so using it doesn't pin you to a <code>FirebaseAdmin</code>
+          version beyond whatever you already reference. This is deliberately the <em>only</em> place this
+          package touches <code>FirebaseAdmin</code> — everything else on this page is a different plane
+          (management, not runtime).</p>
+      </div>
+    </section>
+
+    <section id="errors">
+      <h2><span class="num">·</span>Error handling</h2>
+      <p>Every failure surfaces as a typed exception deriving from <code>FirebaseManagementException</code>,
+        which carries the HTTP status code and Google's parsed error <code>reason</code>/<code>status</code>
+        where one was available:</p>
+      <table>
+        <thead><tr><th>Exception</th><th>When</th><th>What to do</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>ProjectQuotaExceededException</code></td>
+            <td>Project-creation quota exhausted (429/403).</td>
+            <td>Request a quota increase; this doesn't clear on retry.</td>
+          </tr>
+          <tr>
+            <td><code>ProjectIdUnavailableException</code></td>
+            <td>409 on create — the id belongs to someone else (ids are globally unique across all of
+              Google Cloud, not just your projects).</td>
+            <td>Pick a different id. Don't confuse with the idempotent "it's already my project" case,
+              which returns normally rather than throwing.</td>
+          </tr>
+          <tr>
+            <td><code>ServiceAccountKeyCreationDisabledException</code></td>
+            <td>The <code>iam.disableServiceAccountKeyCreation</code> org policy is enforced (the default
+              for organizations created on or after 2024-05-03).</td>
+            <td>Ask an org admin to relax the constraint for this project, or move that workload to
+              Workload Identity Federation instead of per-project keys.</td>
+          </tr>
+          <tr>
+            <td><code>FirebaseManagementException</code> (base)</td>
+            <td>Everything else — including an exhausted <code>setIamPolicy</code> etag-conflict retry, and
+              any error whose <code>reason</code> string didn't match a more specific type.</td>
+            <td>Check <code>StatusCode</code>/<code>Reason</code> for detail; safe to retry for 5xx-shaped
+              failures, not for validation-shaped ones.</td>
+          </tr>
+        </tbody>
+      </table>
+      <pre><code><span class="kw">try</span>
+{
+    <span class="kw">await</span> firebase.Projects.CreateAsync(request, cancellationToken);
+}
+<span class="kw">catch</span> (ProjectQuotaExceededException)
+{
+    <span class="cm">// surface to an operator — this needs a quota increase, not a retry</span>
+}
+<span class="kw">catch</span> (ServiceAccountKeyCreationDisabledException)
+{
+    <span class="cm">// tell the caller to talk to their org admin, or fall back to WIF</span>
+}</code></pre>
+    </section>
+
+    <section id="idempotency">
+      <h2><span class="num">·</span>Idempotency &amp; retries</h2>
+      <p>This package holds no state of its own — every idempotency guarantee comes from re-deriving
+        "does this already exist?" from Google's own APIs on every call, so it's safe to retry any method
+        here after a crash, a timeout, or a partial failure, with no coordination required on your end.</p>
+      <ul>
+        <li><code>Projects.CreateAsync</code> on an existing project id returns the existing project.</li>
+        <li><code>Apps.CreateAndroidAsync</code>/<code>CreateIosAsync</code>/<code>CreateWebAsync</code> on
+          an existing package name / bundle id / display name return the existing app.</li>
+        <li><code>ServiceAccounts.ProvisionAsync</code> on an existing service account reuses it (and still
+          mints a fresh key and (re-)applies the requested roles).</li>
+      </ul>
+      <p>Separately, the transport retries HTTP 429 and 503 with exponential backoff and jitter, capped at
+        5 attempts, before surfacing a typed exception — this is internal to every call and needs no
+        configuration.</p>
+    </section>
+
+    <section id="limits">
+      <h2><span class="num">·</span>Known limits &amp; open items</h2>
+      <div class="callout warn">
+        <div class="label">Read before depending on error-reason matching</div>
+        <p>The exact Google error <code>reason</code> strings for quota-exceeded and
+          key-creation-disabled were corroborated from documentation and community reports during this
+          package's research pass, not captured from a live failure — see
+          <a href="research-findings.md">research-findings.md</a>, section "Error handling", for exactly
+          what's confirmed versus hypothesis. If Google's wording ever differs from what's matched here, the
+          failure degrades to the generic <code>FirebaseManagementException</code> rather than mismatching
+          silently — but it won't be the specific typed exception you might expect.</p>
+      </div>
+      <ul>
+        <li>Firestore, Realtime Database, and Hosting provisioning are out of scope — this package only
+          gets a project to the point where those products <em>could</em> be enabled.</li>
+        <li>No CLI ships with this package, and it holds no state/job-runner of its own — you own
+          orchestration and retries at the level of "did I already call this."</li>
+        <li>Max App Distribution binary size is not validated client-side — Google's own limits apply and
+          surface as a normal API error if exceeded.</li>
+        <li>App Distribution tester groups are capped at 200 testers each by Google; not separately
+          enforced here.</li>
+      </ul>
+      <p>See <a href="verification-report.md">verification-report.md</a> for a full independent audit of
+        this package against its design brief, including what's proven by tests versus what's implemented
+        but not yet exercised against a real Google response.</p>
+    </section>
+
+    <section id="testing">
+      <h2><span class="num">·</span>Testing your integration</h2>
+      <p>If you're wrapping this package in your own service, take the same approach its own test suite
+        does: inject a fake <code>HttpMessageHandler</code> into the <code>HttpClient</code> you pass to
+        <code>FirebaseManagementClient</code>'s two-argument constructor, and script the JSON responses you
+        expect. Every call this package makes — including the generated Google.Apis client calls for Cloud
+        Resource Manager, Cloud Billing, and IAM — goes through that same injected <code>HttpClient</code>,
+        so your fake handler sees everything, with no real network access required.</p>
+      <pre><code><span class="kw">var</span> handler = <span class="kw">new</span> YourFakeHandler(); <span class="cm">// queue up the responses you expect, in call order</span>
+<span class="kw">var</span> firebase = <span class="kw">new</span> FirebaseManagementClient(fakeCredential, <span class="kw">new</span> HttpClient(handler));</code></pre>
+    </section>
+  </main>
+</div>
+<footer>
+  <p>
+    Part of the <code>Firebase.Management</code> repository —
+    <a href="../README.md">README</a> ·
+    <a href="BRIEF.md">design brief</a> ·
+    <a href="research-findings.md">API research</a> ·
+    <a href="verification-report.md">verification report</a>.
+  </p>
+</footer>
+</body>
+</html>
