@@ -47,13 +47,29 @@ namespace Firebase.Management.ServiceAccounts
         /// </summary>
         public async Task<ServiceAccountKey> ProvisionAsync(string projectId, string accountId, IEnumerable<string> roles, CancellationToken cancellationToken)
         {
+            Guard.NotNullOrEmpty(projectId, nameof(projectId));
+            Guard.NotNullOrEmpty(accountId, nameof(accountId));
+            // roles may legitimately be null or empty — that's the documented "grant nothing,
+            // just create the account and key" contract (see ProvisionAsync_NullRoles_* /
+            // ProvisionAsync_EmptyRolesArray_* tests), not a caller mistake to reject.
+
             var serviceAccount = await CreateOrReuseServiceAccountAsync(projectId, accountId, cancellationToken).ConfigureAwait(false);
             await GrantProjectRolesAsync(projectId, serviceAccount.Email, roles, cancellationToken).ConfigureAwait(false);
             return await CreateKeyAsync(serviceAccount, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Lists metadata for every key on a service account (never the private key material — see <see cref="ServiceAccountKeyMetadata"/>).</summary>
-        public async IAsyncEnumerable<ServiceAccountKeyMetadata> ListKeysAsync(string serviceAccountName, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        public IAsyncEnumerable<ServiceAccountKeyMetadata> ListKeysAsync(string serviceAccountName, CancellationToken cancellationToken = default)
+        {
+            // Validated eagerly, here, rather than inside the iterator below: an async iterator
+            // method's body (including any validation) doesn't run at all until the caller starts
+            // enumerating (first MoveNextAsync), so a guard placed directly in an iterator method
+            // would silently defer the exception instead of throwing when ListKeysAsync is called.
+            Guard.NotNullOrEmpty(serviceAccountName, nameof(serviceAccountName));
+            return ListKeysCoreAsync(serviceAccountName, cancellationToken);
+        }
+
+        private async IAsyncEnumerable<ServiceAccountKeyMetadata> ListKeysCoreAsync(string serviceAccountName, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             IamData.ListServiceAccountKeysResponse response;
             try
@@ -80,6 +96,8 @@ namespace Firebase.Management.ServiceAccounts
         /// <summary>Deletes a service account key, e.g. as part of rotation after provisioning a replacement.</summary>
         public async Task DeleteKeyAsync(string keyName, CancellationToken cancellationToken)
         {
+            Guard.NotNullOrEmpty(keyName, nameof(keyName));
+
             try
             {
                 await _iam.Projects.ServiceAccounts.Keys.Delete(keyName).ExecuteAsync(cancellationToken).ConfigureAwait(false);

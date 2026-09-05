@@ -40,7 +40,7 @@ skill's process — this checklist is not it.
 | 1 | Critical-priority cases pass | **PASS** — 61/65 planned cases executed as real tests, all green; 4 skipped/not-testable with reasons in TEST_EXECUTION_REPORT.md |
 | 2 | No open Critical-severity defect | **PASS** — the 409-conflation bug is now independently re-verified (not just self-reported) via TC-NEG-012/013, both green under fresh execution this run |
 | 3 | Security checks pass | **PASS** — see SECURITY_REPORT.md; secret-safety is now proven by an executing test (SEC-1), not code reading alone |
-| 9 | Input validation present or documented | **Still FAIL** — BUG-002 (BUG_REPORT.md) is a real, confirmed gap across ~15 methods, deliberately left as a recommendation rather than fixed, since it's a public-API design decision |
+| 9 | Input validation present or documented | **PASS (fixed on request, after this checklist was first written)** — BUG-002 (BUG_REPORT.md) is now resolved: explicit guards added across all previously-unvalidated required parameters, with 18 dedicated regression tests |
 | 10 | No BCL-raw exceptions escape the public API | **PASS** — BUG-003 fixed this run |
 | 11 | Thread-safety of the singleton pattern | **PASS** — BUG-004 (shared `Random`) fixed this run, though see BUG_REPORT.md's note on the limits of the test evidence for this one specifically |
 

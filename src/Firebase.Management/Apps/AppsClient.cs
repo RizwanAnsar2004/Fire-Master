@@ -33,6 +33,9 @@ namespace Firebase.Management.Apps
         /// </summary>
         public async Task<AndroidApp> CreateAndroidAsync(string projectId, string packageName, string? displayName, CancellationToken cancellationToken)
         {
+            Guard.NotNullOrEmpty(projectId, nameof(projectId));
+            Guard.NotNullOrEmpty(packageName, nameof(packageName));
+
             var url = $"{BaseUrl}/projects/{projectId}/androidApps";
             var body = new { packageName, displayName };
 
@@ -60,6 +63,9 @@ namespace Firebase.Management.Apps
         /// </summary>
         public async Task<IosApp> CreateIosAsync(string projectId, string bundleId, string? displayName, CancellationToken cancellationToken)
         {
+            Guard.NotNullOrEmpty(projectId, nameof(projectId));
+            Guard.NotNullOrEmpty(bundleId, nameof(bundleId));
+
             var url = $"{BaseUrl}/projects/{projectId}/iosApps";
             var body = new { bundleId, displayName };
 
@@ -84,6 +90,9 @@ namespace Firebase.Management.Apps
         /// <summary>Registers a web app, or returns the existing app if <paramref name="displayName"/> is already registered under this project.</summary>
         public async Task<WebApp> CreateWebAsync(string projectId, string displayName, CancellationToken cancellationToken)
         {
+            Guard.NotNullOrEmpty(projectId, nameof(projectId));
+            Guard.NotNullOrEmpty(displayName, nameof(displayName));
+
             var url = $"{BaseUrl}/projects/{projectId}/webApps";
             var body = new { displayName };
 
@@ -105,27 +114,45 @@ namespace Firebase.Management.Apps
 
         /// <summary>Lists every Android app registered under a project, paginating internally.</summary>
         public IAsyncEnumerable<AndroidApp> ListAndroidAsync(string projectId, CancellationToken cancellationToken = default)
-            => ListAppsAsync<AndroidApp>($"{BaseUrl}/projects/{projectId}/androidApps", cancellationToken);
+        {
+            Guard.NotNullOrEmpty(projectId, nameof(projectId));
+            return ListAppsAsync<AndroidApp>($"{BaseUrl}/projects/{projectId}/androidApps", cancellationToken);
+        }
 
         /// <summary>Lists every iOS app registered under a project, paginating internally.</summary>
         public IAsyncEnumerable<IosApp> ListIosAsync(string projectId, CancellationToken cancellationToken = default)
-            => ListAppsAsync<IosApp>($"{BaseUrl}/projects/{projectId}/iosApps", cancellationToken);
+        {
+            Guard.NotNullOrEmpty(projectId, nameof(projectId));
+            return ListAppsAsync<IosApp>($"{BaseUrl}/projects/{projectId}/iosApps", cancellationToken);
+        }
 
         /// <summary>Lists every web app registered under a project, paginating internally.</summary>
         public IAsyncEnumerable<WebApp> ListWebAsync(string projectId, CancellationToken cancellationToken = default)
-            => ListAppsAsync<WebApp>($"{BaseUrl}/projects/{projectId}/webApps", cancellationToken);
+        {
+            Guard.NotNullOrEmpty(projectId, nameof(projectId));
+            return ListAppsAsync<WebApp>($"{BaseUrl}/projects/{projectId}/webApps", cancellationToken);
+        }
 
         /// <summary>Downloads the <c>google-services.json</c> artifact for an Android app.</summary>
         public Task<byte[]> GetConfigAsync(AndroidApp app, CancellationToken cancellationToken)
-            => GetConfigAsync($"{BaseUrl}/projects/{app.ProjectId}/androidApps/{app.AppId}/config", cancellationToken);
+        {
+            Guard.NotNull(app, nameof(app));
+            return GetConfigAsync($"{BaseUrl}/projects/{app.ProjectId}/androidApps/{app.AppId}/config", cancellationToken);
+        }
 
         /// <summary>Downloads the <c>GoogleService-Info.plist</c> artifact for an iOS app.</summary>
         public Task<byte[]> GetConfigAsync(IosApp app, CancellationToken cancellationToken)
-            => GetConfigAsync($"{BaseUrl}/projects/{app.ProjectId}/iosApps/{app.AppId}/config", cancellationToken);
+        {
+            Guard.NotNull(app, nameof(app));
+            return GetConfigAsync($"{BaseUrl}/projects/{app.ProjectId}/iosApps/{app.AppId}/config", cancellationToken);
+        }
 
         /// <summary>Downloads the web config artifact for a web app.</summary>
         public Task<byte[]> GetConfigAsync(WebApp app, CancellationToken cancellationToken)
-            => GetConfigAsync($"{BaseUrl}/projects/{app.ProjectId}/webApps/{app.AppId}/config", cancellationToken);
+        {
+            Guard.NotNull(app, nameof(app));
+            return GetConfigAsync($"{BaseUrl}/projects/{app.ProjectId}/webApps/{app.AppId}/config", cancellationToken);
+        }
 
         private async Task<byte[]> GetConfigAsync(string url, CancellationToken cancellationToken)
         {

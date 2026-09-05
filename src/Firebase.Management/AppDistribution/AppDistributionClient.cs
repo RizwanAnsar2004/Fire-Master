@@ -47,7 +47,11 @@ namespace Firebase.Management.AppDistribution
             IEnumerable<string>? groups = null,
             string? notes = null,
             CancellationToken cancellationToken = default)
-            => UploadCoreAsync(app.AppDistributionResourceName, binaryPath, groups, notes, cancellationToken);
+        {
+            Guard.NotNull(app, nameof(app));
+            Guard.NotNullOrEmpty(binaryPath, nameof(binaryPath));
+            return UploadCoreAsync(app.AppDistributionResourceName, binaryPath, groups, notes, cancellationToken);
+        }
 
         /// <summary>Uploads an iOS binary (IPA), optionally sets its release notes, and optionally distributes it to tester groups.</summary>
         public Task<AppDistributionRelease> UploadAsync(
@@ -56,7 +60,11 @@ namespace Firebase.Management.AppDistribution
             IEnumerable<string>? groups = null,
             string? notes = null,
             CancellationToken cancellationToken = default)
-            => UploadCoreAsync(app.AppDistributionResourceName, binaryPath, groups, notes, cancellationToken);
+        {
+            Guard.NotNull(app, nameof(app));
+            Guard.NotNullOrEmpty(binaryPath, nameof(binaryPath));
+            return UploadCoreAsync(app.AppDistributionResourceName, binaryPath, groups, notes, cancellationToken);
+        }
 
         private async Task<AppDistributionRelease> UploadCoreAsync(
             string appResourceName,

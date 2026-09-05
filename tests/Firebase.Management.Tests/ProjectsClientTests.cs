@@ -215,7 +215,9 @@ namespace Firebase.Management.Tests
                 client.Projects.CreateAsync(null!, CancellationToken.None));
         }
 
-        // TC-NEG-006
+        // TC-NEG-006. Null throws ArgumentNullException (a subtype of ArgumentException), empty
+        // throws plain ArgumentException — ThrowsAnyAsync accepts either, since both are correct
+        // for "missing project id," just with different precision.
         [Theory]
         [InlineData(null)]
         [InlineData("")]
@@ -224,27 +226,34 @@ namespace Firebase.Management.Tests
             var handler = new FakeHttpMessageHandler();
             var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
 
-            await Assert.ThrowsAsync<System.ArgumentException>(() =>
+            await Assert.ThrowsAnyAsync<System.ArgumentException>(() =>
                 client.Projects.CreateAsync(new CreateProjectRequest { ProjectId = projectId! }, CancellationToken.None));
         }
 
-        // TC-NEG-007 (gap finding, not a fix): GetAsync has no null guard. Documents the actual,
-        // previously-unverified behavior rather than assuming one.
+        // TC-NEG-007: BUG-002 fixed — GetAsync now guards against null/empty projectId instead of
+        // silently sending a malformed URL (see BUG_REPORT.md).
         [Fact]
-        public async Task GetAsync_NullProjectId_SendsMalformedUrlRatherThanThrowingClientSide()
+        public async Task GetAsync_NullProjectId_ThrowsArgumentNullExceptionBeforeAnyHttpCall()
         {
-            var handler = new FakeHttpMessageHandler()
-                .EnqueueJson(HttpStatusCode.NotFound, "{\"error\":{\"code\":404,\"message\":\"Not found\",\"status\":\"NOT_FOUND\"}}");
+            var handler = new FakeHttpMessageHandler();
             var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
 
-            var ex = await Assert.ThrowsAsync<Firebase.Management.Exceptions.FirebaseManagementException>(() =>
+            await Assert.ThrowsAsync<System.ArgumentNullException>(() =>
                 client.Projects.GetAsync(null!, CancellationToken.None));
 
-            // String interpolation of a null string is silently "", not a thrown NullReferenceException —
-            // the request goes out with a trailing-slash URL and only fails once the (fake/real) server
-            // rejects it. See BUG_REPORT.md: no client-side validation exists for this parameter.
-            Assert.EndsWith("/projects/", handler.Requests[0].RequestUri!.ToString());
-            Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
+            Assert.Empty(handler.Requests); // fails before any HTTP call is attempted
+        }
+
+        [Fact]
+        public async Task GetAsync_EmptyProjectId_ThrowsArgumentException()
+        {
+            var handler = new FakeHttpMessageHandler();
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            await Assert.ThrowsAsync<System.ArgumentException>(() =>
+                client.Projects.GetAsync("", CancellationToken.None));
+
+            Assert.Empty(handler.Requests);
         }
     }
 }

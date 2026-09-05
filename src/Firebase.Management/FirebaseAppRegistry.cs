@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using Firebase.Management.Internal;
 using FirebaseAdmin;
 using Google.Apis.Auth.OAuth2;
 
@@ -39,6 +40,8 @@ namespace Firebase.Management
         /// <summary>Returns the cached <see cref="FirebaseApp"/> for <paramref name="projectId"/>, creating it on first use.</summary>
         public FirebaseApp GetApp(string projectId)
         {
+            Guard.NotNullOrEmpty(projectId, nameof(projectId));
+
             return _apps.GetOrAdd(projectId, id => FirebaseApp.Create(
                 new AppOptions { Credential = _credentialForProject(id), ProjectId = id },
                 id));

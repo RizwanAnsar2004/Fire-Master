@@ -53,14 +53,8 @@ namespace Firebase.Management.Projects
         /// </summary>
         public async Task<FirebaseProject> CreateAsync(CreateProjectRequest request, CancellationToken cancellationToken)
         {
-            if (request == null)
-            {
-                throw new ArgumentNullException(nameof(request));
-            }
-            if (string.IsNullOrEmpty(request.ProjectId))
-            {
-                throw new ArgumentException("ProjectId is required.", nameof(request));
-            }
+            Guard.NotNull(request, nameof(request));
+            Guard.NotNullOrEmpty(request.ProjectId, nameof(request.ProjectId));
 
             await CreateOrReuseCloudProjectAsync(request, cancellationToken).ConfigureAwait(false);
 
@@ -77,6 +71,8 @@ namespace Firebase.Management.Projects
         /// <summary>Retrieves a single Firebase project by id.</summary>
         public Task<FirebaseProject> GetAsync(string projectId, CancellationToken cancellationToken)
         {
+            Guard.NotNullOrEmpty(projectId, nameof(projectId));
+
             var url = $"{ManagementApiTransport.FirebaseManagementBaseUrl}/projects/{projectId}";
             return _transport.GetAsync<FirebaseProject>(url, cancellationToken);
         }
@@ -104,6 +100,8 @@ namespace Firebase.Management.Projects
         /// <summary>Deletes a Firebase project. This is irreversible after Google's 30-day recovery window (see docs/research-findings.md, Q10).</summary>
         public async Task DeleteAsync(string projectId, CancellationToken cancellationToken)
         {
+            Guard.NotNullOrEmpty(projectId, nameof(projectId));
+
             try
             {
                 var operation = await _resourceManager.Projects.Delete($"projects/{projectId}").ExecuteAsync(cancellationToken).ConfigureAwait(false);

@@ -159,33 +159,19 @@ namespace Firebase.Management.Tests
             Assert.Contains("/webApps/1:1:web:a/config", handler.Requests[0].RequestUri!.ToString());
         }
 
-        // TC-NEG-008 (gap finding, not a fix): no null guard exists on packageName. Actual
-        // observed behavior is worse than originally hypothesized in TEST_CASES.md — see
-        // BUG_REPORT.md: because ManagementApiTransport serializes with NullValueHandling.Ignore
-        // (meant for optional fields like displayName), a null *required* field is silently
-        // OMITTED from the request body entirely rather than sent as JSON null, which would turn
-        // a caller's null-argument mistake into a confusing "missing required field" error from
-        // Google's API instead of any client-side signal pointing at the actual mistake.
+        // TC-NEG-008: BUG-002 fixed — CreateAndroidAsync now guards against null/empty
+        // packageName instead of silently omitting it from the request body (see BUG_REPORT.md;
+        // the omission-not-validation behavior this test used to document was the bug).
         [Fact]
-        public async Task CreateAndroidAsync_NullPackageName_OmitsFieldEntirelyRatherThanThrowingClientSide()
+        public async Task CreateAndroidAsync_NullPackageName_ThrowsArgumentNullExceptionBeforeAnyHttpCall()
         {
-            string? capturedBody = null;
-            var handler = new FakeHttpMessageHandler()
-                .Enqueue(req =>
-                {
-                    capturedBody = req.Content?.ReadAsStringAsync().GetAwaiter().GetResult();
-                    return new HttpResponseMessage(HttpStatusCode.OK)
-                    {
-                        Content = new StringContent(Fixtures.Load("operation-done-android-app.json"), Encoding.UTF8, "application/json"),
-                    };
-                });
+            var handler = new FakeHttpMessageHandler();
             var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
 
-            var exception = await Record.ExceptionAsync(() =>
+            await Assert.ThrowsAsync<System.ArgumentNullException>(() =>
                 client.Apps.CreateAndroidAsync("acme-prod", null!, "Acme Android", CancellationToken.None));
 
-            Assert.Null(exception); // no client-side guard — see BUG_REPORT.md
-            Assert.DoesNotContain("packageName", capturedBody); // field vanishes; not even sent as null
+            Assert.Empty(handler.Requests);
         }
 
         // TC-EDGE-005

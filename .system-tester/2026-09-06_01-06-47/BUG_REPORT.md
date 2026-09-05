@@ -32,7 +32,7 @@ choice rather than a silent sweeping change.
 
 ## BUG-002 — Null required string arguments are silently omitted from JSON bodies, not validated or sent as `null`
 
-- **Severity:** Medium · **Priority:** P2 · **Status:** **NOT FIXED — recommendation only**
+- **Severity:** Medium · **Priority:** P2 · **Status:** **FIXED (addendum below)**
 - **Environment:** unit test, fake handler
 - **Preconditions:** Call any create-style method with a required string argument set to `null`
   (reproduced concretely for `AppsClient.CreateAndroidAsync`'s `packageName`; the same transport
@@ -66,6 +66,38 @@ choice rather than a silent sweeping change.
      API returns") so the current behavior is a stated contract rather than an undiscovered gap.
   Not applied this session because it's a scope decision across the whole public surface, not a
   narrow, self-contained fix like BUG-001/003/004.
+
+### Addendum — fixed on explicit request
+
+Option 1 above was applied: a shared `Internal.Guard` helper
+(`NotNullOrEmpty`/`NotNull`) now backs explicit guards on every previously-unvalidated required
+parameter across `ProjectsClient` (`GetAsync`, `DeleteAsync`), `AppsClient` (`CreateIosAsync`,
+`CreateWebAsync`, `ListAndroidAsync`/`ListIosAsync`/`ListWebAsync`, all three `GetConfigAsync`
+overloads), `ServiceAccountsClient` (`ProvisionAsync`'s `projectId`/`accountId` — `roles` stays
+deliberately unvalidated; see below — `ListKeysAsync`, `DeleteKeyAsync`), `AppDistributionClient`
+(both `UploadAsync` overloads' `app`/`binaryPath`), and `FirebaseAppRegistry.GetApp`.
+
+One subtlety found while applying the fix: `ServiceAccountsClient.ListKeysAsync` and
+`AppsClient`'s `List*Async` methods are `IAsyncEnumerable`-returning iterator methods in C# —
+validation code placed directly inside an iterator method's body doesn't run until the caller
+starts enumerating (first `MoveNextAsync`), not when the method is called. `AppsClient` already
+avoided this by keeping its public `List*Async` methods as plain (non-iterator) wrappers around a
+private iterator; `ServiceAccountsClient.ListKeysAsync` did not, and was restructured the same way
+(split into a validating public wrapper + a private `ListKeysCoreAsync` iterator) so the guard
+actually fires eagerly, at call time, matching the rest of the package.
+
+`ServiceAccounts.ProvisionAsync`'s `roles` parameter was deliberately left unvalidated: `null`/
+empty is a tested, intentional contract ("create the account and key, grant nothing") documented
+by `ProvisionAsync_NullRoles_*`/`ProvisionAsync_EmptyRolesArray_*` — not the same class of bug as
+the string parameters above.
+
+**Regression tests:** `tests/Firebase.Management.Tests/InputValidationTests.cs` (18 new tests,
+one per guarded call site) plus updates to the three pre-existing tests that had documented the
+old, unguarded behavior on purpose (`ProjectsClientTests.GetAsync_NullProjectId_*`,
+`AppsClientTests.CreateAndroidAsync_NullPackageName_*`, and the `CreateAsync_MissingProjectId_*`
+theory, which now expects `ArgumentException` inclusively via `ThrowsAnyAsync` since `null` throws
+the more specific `ArgumentNullException` while `""` throws the base type). Full suite: 93/93
+passing (was 75 before this addendum), including a network-blocked re-run.
 
 ---
 
