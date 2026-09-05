@@ -43,7 +43,8 @@ namespace Firebase.Management.Internal
                 }
             }
 
-            string message = parsedMessage ?? errorBody ?? $"Request failed with status {(int)statusCode}.";
+            var fallbackMessage = $"Request failed with status {(int)statusCode}.";
+            string message = !string.IsNullOrEmpty(parsedMessage) ? parsedMessage! : (!string.IsNullOrEmpty(errorBody) ? errorBody! : fallbackMessage);
             return Map(statusCode, message, reason, errorBody);
         }
 

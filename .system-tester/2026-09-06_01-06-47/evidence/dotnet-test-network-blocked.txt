@@ -1,0 +1,4 @@
+Test run for C:\Users\PMLS\Desktop\Projects\Firebase-wrapper\tests\Firebase.Management.Tests\bin\Debug\net10.0\Firebase.Management.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    74, Skipped:     0, Total:    74, Duration: 5 s - Firebase.Management.Tests.dll (net10.0)

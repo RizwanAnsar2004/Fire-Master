@@ -83,8 +83,20 @@ namespace Firebase.Management.AppDistribution
 
         private async Task<AppDistributionRelease> UploadBinaryAsync(string appResourceName, string binaryPath, CancellationToken cancellationToken)
         {
-            // netstandard2.0 has no File.ReadAllBytesAsync; this is a local disk read, not the network call.
-            var fileBytes = File.ReadAllBytes(binaryPath);
+            byte[] fileBytes;
+            try
+            {
+                // netstandard2.0 has no File.ReadAllBytesAsync; this is a local disk read, not the network call.
+                fileBytes = File.ReadAllBytes(binaryPath);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                // Every other failure mode in this package is a typed, catchable FirebaseManagementException —
+                // a raw BCL exception leaking through here for a missing/unreadable file was the one
+                // inconsistency (found during QA, see docs/BRIEF.md's "no URL string outside the
+                // transport" spirit extended to "no untyped exception outside I/O boundaries").
+                throw new FirebaseManagementException($"Could not read the binary at '{binaryPath}': {ex.Message}", innerException: ex);
+            }
             var fileName = Path.GetFileName(binaryPath);
 
             var headers = new Dictionary<string, string>

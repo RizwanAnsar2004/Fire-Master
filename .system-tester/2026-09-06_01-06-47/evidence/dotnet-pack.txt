@@ -1,0 +1,4 @@
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Firebase.Management -> C:\Users\PMLS\Desktop\Projects\Firebase-wrapper\src\Firebase.Management\bin\Release\netstandard2.0\Firebase.Management.dll
+  Successfully created package 'C:\Users\PMLS\Desktop\Projects\Firebase-wrapper\src\Firebase.Management\bin\Release\fire_master.0.1.0.nupkg'.

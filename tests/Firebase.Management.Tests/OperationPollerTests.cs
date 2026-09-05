@@ -69,6 +69,31 @@ namespace Firebase.Management.Tests
             Assert.Contains("Timed out", ex.Message);
         }
 
+        // TC-EDGE-001
+        [Fact]
+        public async Task PollJsonOperationAsync_CancelledMidPoll_ThrowsOperationCanceledPromptly()
+        {
+            var handler = new FakeHttpMessageHandler();
+            for (var i = 0; i < 1000; i++)
+            {
+                handler.EnqueueJson(HttpStatusCode.OK, Fixtures.Load("operation-pending.json"));
+            }
+            var transport = new ManagementApiTransport(new HttpClient(handler), FakeCredential());
+            var poller = new OperationPoller(pollInterval: TimeSpan.FromMilliseconds(5), timeout: TimeSpan.FromSeconds(30));
+            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+            var url = $"{ManagementApiTransport.FirebaseManagementBaseUrl}/operations/firebase.xyz-999";
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                poller.PollJsonOperationAsync<FirebaseProject>(transport, url, cts.Token));
+
+            stopwatch.Stop();
+            // Cancellation must be observed promptly — not by waiting out the 30s poll timeout
+            // or exhausting all 1000 queued responses.
+            Assert.True(stopwatch.ElapsedMilliseconds < 5000, $"Expected prompt cancellation, took {stopwatch.ElapsedMilliseconds}ms");
+        }
+
         [Fact]
         public async Task PollAsync_OperationError_ThrowsFirebaseManagementException()
         {

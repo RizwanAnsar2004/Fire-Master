@@ -180,7 +180,15 @@ namespace Firebase.Management.Internal
         private TimeSpan BackoffDelay(int attempt)
         {
             var exponentialMillis = BaseDelayMillis * Math.Pow(2, attempt - 1);
-            var jitterMillis = _jitter.Next(0, MaxJitterMillis);
+            // System.Random is not thread-safe, and this transport is designed to be shared as a
+            // singleton behind FirebaseManagementClient (see README/docs/integration.html) — under
+            // concurrent retries, multiple threads could call Next() on the same instance at once.
+            // netstandard2.0 has no Random.Shared, so a lock is the minimal safe fix here.
+            int jitterMillis;
+            lock (_jitter)
+            {
+                jitterMillis = _jitter.Next(0, MaxJitterMillis);
+            }
             return TimeSpan.FromMilliseconds(exponentialMillis + jitterMillis);
         }
 

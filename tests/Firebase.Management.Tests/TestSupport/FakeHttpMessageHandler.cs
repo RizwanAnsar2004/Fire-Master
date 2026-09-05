@@ -16,6 +16,7 @@ namespace Firebase.Management.Tests.TestSupport
     /// </summary>
     public sealed class FakeHttpMessageHandler : HttpMessageHandler
     {
+        private readonly object _sync = new object();
         private readonly Queue<Func<HttpRequestMessage, HttpResponseMessage>> _responders = new Queue<Func<HttpRequestMessage, HttpResponseMessage>>();
 
         /// <summary>Every request this handler has received so far, in order.</summary>
@@ -47,14 +48,21 @@ namespace Firebase.Management.Tests.TestSupport
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Requests.Add(request);
-
-            if (_responders.Count == 0)
+            // Locked so concurrent callers (see TC-EDGE-007) exercise real concurrency in the
+            // code under test without the test double itself racing on a plain List<T>/Queue<T>
+            // and producing a false-positive failure that has nothing to do with the package.
+            Func<HttpRequestMessage, HttpResponseMessage> responder;
+            lock (_sync)
             {
-                throw new InvalidOperationException($"No fake response queued for {request.Method} {request.RequestUri}.");
-            }
+                Requests.Add(request);
 
-            var responder = _responders.Dequeue();
+                if (_responders.Count == 0)
+                {
+                    throw new InvalidOperationException($"No fake response queued for {request.Method} {request.RequestUri}.");
+                }
+
+                responder = _responders.Dequeue();
+            }
             return Task.FromResult(responder(request));
         }
     }

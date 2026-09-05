@@ -134,5 +134,117 @@ namespace Firebase.Management.Tests
 
             Assert.Equal(2, handler.Requests.Count);
         }
+
+        // TC-POS-010
+        [Fact]
+        public async Task GetAsync_ReturnsProject()
+        {
+            var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.OK, "{\"projectId\":\"acme-prod\",\"projectNumber\":\"123456789012\"}");
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            var project = await client.Projects.GetAsync("acme-prod", CancellationToken.None);
+
+            Assert.Equal("acme-prod", project.ProjectId);
+            Assert.Contains("/projects/acme-prod", handler.Requests[0].RequestUri!.ToString());
+        }
+
+        // TC-POS-011
+        [Fact]
+        public async Task ListAsync_SinglePage_MakesExactlyOneCall()
+        {
+            var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.OK, "{\"results\":[{\"projectId\":\"p1\",\"projectNumber\":\"1\"}]}"); // no nextPageToken
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            var projects = new System.Collections.Generic.List<FirebaseProject>();
+            await foreach (var project in client.Projects.ListAsync(CancellationToken.None))
+            {
+                projects.Add(project);
+            }
+
+            Assert.Single(projects);
+            Assert.Single(handler.Requests);
+        }
+
+        // TC-EDGE-003
+        [Fact]
+        public async Task ListAsync_ThreePages_YieldsAllItemsInOrder()
+        {
+            var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.OK, "{\"results\":[{\"projectId\":\"p1\"}],\"nextPageToken\":\"t2\"}")
+                .EnqueueJson(HttpStatusCode.OK, "{\"results\":[{\"projectId\":\"p2\"}],\"nextPageToken\":\"t3\"}")
+                .EnqueueJson(HttpStatusCode.OK, "{\"results\":[{\"projectId\":\"p3\"}]}");
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            var projects = new System.Collections.Generic.List<FirebaseProject>();
+            await foreach (var project in client.Projects.ListAsync(CancellationToken.None))
+            {
+                projects.Add(project);
+            }
+
+            Assert.Equal(new[] { "p1", "p2", "p3" }, projects.Select(p => p.ProjectId));
+            Assert.Equal(3, handler.Requests.Count);
+        }
+
+        // TC-EDGE-004
+        [Fact]
+        public async Task ListAsync_ResultsFieldExplicitlyNull_DoesNotThrow()
+        {
+            var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.OK, "{\"results\":null}");
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            var projects = new System.Collections.Generic.List<FirebaseProject>();
+            await foreach (var project in client.Projects.ListAsync(CancellationToken.None))
+            {
+                projects.Add(project);
+            }
+
+            Assert.Empty(projects);
+        }
+
+        // TC-NEG-005
+        [Fact]
+        public async Task CreateAsync_NullRequest_ThrowsArgumentNullException()
+        {
+            var handler = new FakeHttpMessageHandler();
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            await Assert.ThrowsAsync<System.ArgumentNullException>(() =>
+                client.Projects.CreateAsync(null!, CancellationToken.None));
+        }
+
+        // TC-NEG-006
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        public async Task CreateAsync_MissingProjectId_ThrowsArgumentException(string? projectId)
+        {
+            var handler = new FakeHttpMessageHandler();
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            await Assert.ThrowsAsync<System.ArgumentException>(() =>
+                client.Projects.CreateAsync(new CreateProjectRequest { ProjectId = projectId! }, CancellationToken.None));
+        }
+
+        // TC-NEG-007 (gap finding, not a fix): GetAsync has no null guard. Documents the actual,
+        // previously-unverified behavior rather than assuming one.
+        [Fact]
+        public async Task GetAsync_NullProjectId_SendsMalformedUrlRatherThanThrowingClientSide()
+        {
+            var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.NotFound, "{\"error\":{\"code\":404,\"message\":\"Not found\",\"status\":\"NOT_FOUND\"}}");
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            var ex = await Assert.ThrowsAsync<Firebase.Management.Exceptions.FirebaseManagementException>(() =>
+                client.Projects.GetAsync(null!, CancellationToken.None));
+
+            // String interpolation of a null string is silently "", not a thrown NullReferenceException —
+            // the request goes out with a trailing-slash URL and only fails once the (fake/real) server
+            // rejects it. See BUG_REPORT.md: no client-side validation exists for this parameter.
+            Assert.EndsWith("/projects/", handler.Requests[0].RequestUri!.ToString());
+            Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
+        }
     }
 }
