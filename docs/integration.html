@@ -136,6 +136,32 @@
     vertical-align: top;
   }
   th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  details.browser-alt {
+    margin: 12px 0 0;
+    border: 1px dashed var(--panel-border);
+    border-radius: 8px;
+    padding: 2px 14px;
+    background: #10141d;
+  }
+  details.browser-alt summary {
+    cursor: pointer;
+    padding: 10px 0;
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+    list-style: none;
+  }
+  details.browser-alt summary::-webkit-details-marker { display: none; }
+  details.browser-alt summary::before { content: "▸ "; }
+  details.browser-alt[open] summary::before { content: "▾ "; }
+  details.browser-alt ol {
+    margin: 0 0 14px;
+    padding-left: 20px;
+    font-size: 13.5px;
+    color: var(--text);
+  }
+  details.browser-alt li { margin: 6px 0; }
+  details.browser-alt li code { font-size: 12.5px; }
   .callout {
     border-radius: 10px;
     padding: 14px 18px;
@@ -302,6 +328,14 @@
 gcloud config set project <span class="str">my-firebase-provisioner</span></code></pre>
           <p>Don't know your organization id? <code>gcloud organizations list</code> shows every
             org your account belongs to.</p>
+          <details class="browser-alt">
+            <summary>Prefer the Console (browser) instead?</summary>
+            <ol>
+              <li>Go to <a href="https://console.cloud.google.com/cloud-resource-manager">console.cloud.google.com/cloud-resource-manager</a> (Manage Resources — under <strong>IAM &amp; Admin</strong> in the left nav if you navigate manually).</li>
+              <li>Use the organization picker at the top of the page to select your organization (it only appears if your account belongs to one).</li>
+              <li>Click <strong>Create Project</strong>, enter <code>my-firebase-provisioner</code> as the name, confirm the location shown is your organization, then click <strong>Create</strong>.</li>
+            </ol>
+          </details>
         </div>
       </div>
 
@@ -320,6 +354,14 @@ gcloud config set project <span class="str">my-firebase-provisioner</span></code
   firebase.googleapis.com \
   firebaseappdistribution.googleapis.com \
   --project=<span class="str">my-firebase-provisioner</span></code></pre>
+          <details class="browser-alt">
+            <summary>Prefer the Console (browser) instead?</summary>
+            <ol>
+              <li>Make sure <code>my-firebase-provisioner</code> is the active project (project picker, top-left).</li>
+              <li>Go to <strong>APIs &amp; Services → Library</strong> (<a href="https://console.cloud.google.com/apis/library">console.cloud.google.com/apis/library</a>).</li>
+              <li>Search for each API by name — <em>Cloud Resource Manager API</em>, <em>Service Usage API</em>, <em>Cloud Billing API</em>, <em>Identity and Access Management (IAM) API</em>, <em>Firebase Management API</em>, <em>Firebase App Distribution API</em> — and click <strong>Enable</strong> on each one's page. There's no bulk-enable button in the Console; six separate clicks is expected.</li>
+            </ol>
+          </details>
         </div>
       </div>
 
@@ -333,6 +375,15 @@ gcloud config set project <span class="str">my-firebase-provisioner</span></code
           <p>Its email will be
             <code>firebase-provisioner@my-firebase-provisioner.iam.gserviceaccount.com</code> —
             you'll use that exact address in the next step.</p>
+          <details class="browser-alt">
+            <summary>Prefer the Console (browser) instead?</summary>
+            <ol>
+              <li>Go to <strong>IAM &amp; Admin → Service Accounts</strong> (<a href="https://console.cloud.google.com/iam-admin/serviceaccounts">console.cloud.google.com/iam-admin/serviceaccounts</a>), with <code>my-firebase-provisioner</code> as the active project.</li>
+              <li>Click <strong>Create Service Account</strong>.</li>
+              <li>Name it <code>firebase-provisioner</code>, add the display name, then click <strong>Create and Continue</strong>.</li>
+              <li>Skip granting project-level roles on this screen — role 4 below grants the role that actually matters, at the organization level, not this project. Click <strong>Done</strong>.</li>
+            </ol>
+          </details>
         </div>
       </div>
 
@@ -345,6 +396,17 @@ gcloud config set project <span class="str">my-firebase-provisioner</span></code
           <pre><code>gcloud organizations add-iam-policy-binding <span class="str">ORGANIZATION_ID</span> \
   --member=<span class="str">"serviceAccount:firebase-provisioner@my-firebase-provisioner.iam.gserviceaccount.com"</span> \
   --role=<span class="str">"roles/resourcemanager.projectCreator"</span></code></pre>
+          <details class="browser-alt">
+            <summary>Prefer the Console (browser) instead?</summary>
+            <ol>
+              <li>Go to <strong>IAM &amp; Admin → IAM</strong> (<a href="https://console.cloud.google.com/iam-admin/iam">console.cloud.google.com/iam-admin/iam</a>).</li>
+              <li>Use the resource picker at the top to switch scope from a project to your <strong>organization</strong> — this is the part that's easy to get wrong; granting the role while a project is selected grants it on that project instead, not the organization.</li>
+              <li>Click <strong>Grant Access</strong>. Under "New principals," paste the service account's email
+                (<code>firebase-provisioner@my-firebase-provisioner.iam.gserviceaccount.com</code>).</li>
+              <li>Under "Select a role," search for and choose <strong>Project Creator</strong> (this is <code>roles/resourcemanager.projectCreator</code>).</li>
+              <li>Click <strong>Save</strong>.</li>
+            </ol>
+          </details>
           <p>Whichever principal creates a project is automatically granted <code>roles/owner</code>
             on that specific new project — this is why no further per-project role grants are
             needed for <code>batchEnable</code>, <code>addFirebase</code>, or the
@@ -365,6 +427,15 @@ gcloud config set project <span class="str">my-firebase-provisioner</span></code
 gcloud billing accounts add-iam-policy-binding <span class="str">BILLING_ACCOUNT_ID</span> \
   --member=<span class="str">"serviceAccount:firebase-provisioner@my-firebase-provisioner.iam.gserviceaccount.com"</span> \
   --role=<span class="str">"roles/billing.user"</span></code></pre>
+          <details class="browser-alt">
+            <summary>Prefer the Console (browser) instead?</summary>
+            <ol>
+              <li>Go to <strong>Billing</strong> (<a href="https://console.cloud.google.com/billing">console.cloud.google.com/billing</a>) → <strong>Account Management</strong> (or "My Billing Accounts" if you have more than one).</li>
+              <li>Click the row for the billing account you want to use — an info panel opens on the right showing its principals.</li>
+              <li>Click <strong>Add Principal</strong>, paste the service account's email into "New principals."</li>
+              <li>Under "Select a role," choose <strong>Billing Account User</strong> (<code>roles/billing.user</code>), then click <strong>Save</strong>.</li>
+            </ol>
+          </details>
           <p>Skip this step entirely if you'll always omit <code>BillingAccount</code> — the
             package skips the billing-link call without erroring when it's not supplied (see
             <a href="#step-projects">Create a project</a>), so an unlinked project is a supported
@@ -385,6 +456,15 @@ gcloud billing accounts add-iam-policy-binding <span class="str">BILLING_ACCOUNT
           <p><strong>Simplest to start — a downloaded key file:</strong></p>
           <pre><code>gcloud iam service-accounts keys create provisioner.json \
   --iam-account=<span class="str">firebase-provisioner@my-firebase-provisioner.iam.gserviceaccount.com</span></code></pre>
+          <details class="browser-alt">
+            <summary>Prefer the Console (browser) instead?</summary>
+            <ol>
+              <li>Go to <strong>IAM &amp; Admin → Service Accounts</strong> (<a href="https://console.cloud.google.com/iam-admin/serviceaccounts">console.cloud.google.com/iam-admin/serviceaccounts</a>), with <code>my-firebase-provisioner</code> as the active project.</li>
+              <li>Click the <code>firebase-provisioner</code> account, then the <strong>Keys</strong> tab.</li>
+              <li>Click <strong>Add Key → Create new key</strong>, choose <strong>JSON</strong>, then click <strong>Create</strong>.</li>
+              <li>The key file downloads immediately — this is the only copy; the Console cannot show it to you again after this point.</li>
+            </ol>
+          </details>
           <p>then <code>GoogleCredential.FromFile("provisioner.json")</code> as shown above. Store
             this file the way you'd store any long-lived credential — it's exactly the kind of
             secret <a href="#step-serviceaccounts"><code>ServiceAccountKey</code></a> is designed
@@ -394,8 +474,9 @@ gcloud billing accounts add-iam-policy-binding <span class="str">BILLING_ACCOUNT
             <div class="label">This command can be blocked by organization policy</div>
             <p>Organizations created on or after 2024-05-03 enforce
               <code>iam.disableServiceAccountKeyCreation</code> by default, which makes the
-              command above fail. If it does, either have an org admin relax the constraint for
-              this one service account, or switch to Workload Identity Federation instead — see
+              command above (and the Console's "Create new key" button) fail identically. If it
+              does, either have an org admin relax the constraint for this one service account, or
+              switch to Workload Identity Federation instead — see
               <a href="#errors"><code>ServiceAccountKeyCreationDisabledException</code></a>, which
               is this package's way of surfacing exactly this situation when it happens to a key
               <em>this</em> package tries to mint later, for the same underlying reason.</p>
@@ -411,6 +492,13 @@ gcloud billing accounts add-iam-policy-binding <span class="str">BILLING_ACCOUNT
           package looks up for you:
           <pre><code>gcloud organizations list      <span class="cm"># -> ORGANIZATION_ID, a numeric string</span>
 gcloud billing accounts list    <span class="cm"># -> BILLING_ACCOUNT_ID, formatted XXXXXX-XXXXXX-XXXXXX</span></code></pre>
+          <details class="browser-alt">
+            <summary>Prefer the Console (browser) instead?</summary>
+            <ol>
+              <li><strong>Organization id:</strong> <a href="https://console.cloud.google.com/cloud-resource-manager">Manage Resources</a>, select your organization in the picker at the top — the table's <strong>ID</strong> column shows the numeric organization id for the row matching your org's name.</li>
+              <li><strong>Billing account id:</strong> <a href="https://console.cloud.google.com/billing">Billing → Account Management</a> (or "My Billing Accounts") — the alphanumeric id (formatted like <code>XXXXXX-XXXXXX-XXXXXX</code>) is shown near the top of the account's page.</li>
+            </ol>
+          </details>
         </div>
       </div>
 
