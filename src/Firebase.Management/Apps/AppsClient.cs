@@ -87,11 +87,32 @@ namespace Firebase.Management.Apps
             }
         }
 
-        /// <summary>Registers a web app, or returns the existing app if <paramref name="displayName"/> is already registered under this project.</summary>
+        /// <summary>
+        /// Registers a web app, or returns the existing app if <paramref name="displayName"/>
+        /// is already registered under this project.
+        /// </summary>
+        /// <remarks>
+        /// Unlike Android's <c>packageName</c> or iOS's <c>bundleId</c>, a web app's
+        /// <c>displayName</c> is not a uniqueness-enforced key on Google's side — creating two
+        /// web apps with the same display name does not 409. So idempotency here can't rely on
+        /// catching <see cref="ProjectIdUnavailableException"/> the way <see cref="CreateAndroidAsync"/>
+        /// and <see cref="CreateIosAsync"/> do (confirmed against the live API: that catch never
+        /// fired, and two identical calls produced two distinct web apps). Instead this lists
+        /// existing web apps and reuses a display-name match before creating one. That check is
+        /// not atomic with the create, so two callers racing with the same display name can still
+        /// both create an app; the exception fallback below stays as a second chance for the rare
+        /// case where Google does reject the create.
+        /// </remarks>
         public async Task<WebApp> CreateWebAsync(string projectId, string displayName, CancellationToken cancellationToken)
         {
             Guard.NotNullOrEmpty(projectId, nameof(projectId));
             Guard.NotNullOrEmpty(displayName, nameof(displayName));
+
+            var preExisting = await FindAsync(ListWebAsync(projectId, cancellationToken), a => a.DisplayName == displayName).ConfigureAwait(false);
+            if (preExisting != null)
+            {
+                return preExisting;
+            }
 
             var url = $"{BaseUrl}/projects/{projectId}/webApps";
             var body = new { displayName };

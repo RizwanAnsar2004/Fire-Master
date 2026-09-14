@@ -79,6 +79,7 @@ namespace Firebase.Management.Tests
         public async Task CreateWebAsync_HappyPath()
         {
             var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.OK, "{\"apps\":[]}") // pre-check list: no existing app
                 .EnqueueJson(HttpStatusCode.OK,
                     "{\"name\":\"operations/web-1\",\"done\":true,\"response\":{" +
                     "\"appId\":\"1:123456789012:web:abc\"," +
@@ -90,6 +91,41 @@ namespace Firebase.Management.Tests
 
             Assert.Equal("Acme Web", app.DisplayName);
             Assert.Equal("acme-prod", app.ProjectId);
+        }
+
+        // Regression test for the live-API finding: CreateWebAsync used to rely solely on
+        // catching a 409 that Google never sends for a duplicate displayName (it's not a
+        // uniqueness-enforced key like Android's packageName/iOS's bundleId), so identical
+        // calls silently created duplicate web apps. It must now find the existing app itself
+        // and issue no create call at all.
+        [Fact]
+        public async Task CreateWebAsync_ExistingDisplayName_ReturnsExistingAppWithoutCreatingDuplicate()
+        {
+            var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.OK, "{\"apps\":[{\"appId\":\"1:123456789012:web:abc\",\"displayName\":\"Acme Web\",\"projectId\":\"acme-prod\"}]}");
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            var app = await client.Apps.CreateWebAsync("acme-prod", "Acme Web", CancellationToken.None);
+
+            Assert.Equal("1:123456789012:web:abc", app.AppId);
+            Assert.Single(handler.Requests);
+            Assert.Equal(HttpMethod.Get, handler.Requests[0].Method);
+        }
+
+        // Belt-and-suspenders: if Google ever does reject a duplicate web app create with a
+        // conflict, the fallback lookup must still resolve it rather than surfacing the error.
+        [Fact]
+        public async Task CreateWebAsync_ConflictOnCreate_FallsBackToExistingApp()
+        {
+            var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.OK, "{\"apps\":[]}") // pre-check list: none yet
+                .EnqueueJson(HttpStatusCode.Conflict, Fixtures.Load("error-project-id-taken.json")) // create -> conflict
+                .EnqueueJson(HttpStatusCode.OK, "{\"apps\":[{\"appId\":\"1:123456789012:web:abc\",\"displayName\":\"Acme Web\",\"projectId\":\"acme-prod\"}]}");
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            var app = await client.Apps.CreateWebAsync("acme-prod", "Acme Web", CancellationToken.None);
+
+            Assert.Equal("1:123456789012:web:abc", app.AppId);
         }
 
         // TC-POS-017: only Android pagination was covered before this run; the List helper is

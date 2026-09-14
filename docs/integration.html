@@ -687,6 +687,15 @@ WebApp web = <span class="kw">await</span> firebase.Apps.CreateWebAsync(
       <p>Same idempotency rule: calling <code>CreateAndroidAsync</code> again with a package name that's
         already registered returns the existing app rather than throwing.</p>
       <div class="callout note">
+        <div class="label">How <code>CreateWebAsync</code> gets there differently</div>
+        <p>A web app's <code>displayName</code> isn't a uniqueness-enforced key the way Android's
+          <code>packageName</code> and iOS's <code>bundleId</code> are — Google's API will happily create two
+          web apps with the same display name and never 409. So <code>CreateWebAsync</code> lists existing web
+          apps and reuses a display-name match <em>before</em> creating one, rather than relying on a conflict
+          that won't happen. That check isn't atomic with the create, so two callers racing with the same
+          display name at the same moment can still both create an app.</p>
+      </div>
+      <div class="callout note">
         <div class="label">Why <code>AndroidApp</code>/<code>IosApp</code> matter beyond their id</div>
         <p>App Distribution addresses apps by Firebase <em>project number</em>, not project id — a detail
           most consumers shouldn't have to know. The app objects returned here carry that number internally
@@ -923,8 +932,11 @@ FirebaseApp fbApp = registry.GetApp(<span class="str">"acme-prod"</span>); <span
         here after a crash, a timeout, or a partial failure, with no coordination required on your end.</p>
       <ul>
         <li><code>Projects.CreateAsync</code> on an existing project id returns the existing project.</li>
-        <li><code>Apps.CreateAndroidAsync</code>/<code>CreateIosAsync</code>/<code>CreateWebAsync</code> on
-          an existing package name / bundle id / display name return the existing app.</li>
+        <li><code>Apps.CreateAndroidAsync</code>/<code>CreateIosAsync</code> on an existing package name /
+          bundle id return the existing app (Google rejects the duplicate and the client resolves it).
+          <code>CreateWebAsync</code> reaches the same outcome for an existing display name, but by listing
+          first, since Google doesn't enforce uniqueness on display names — see <a href="#step-apps">Register
+          an app</a> for why that also means it isn't race-proof the way the other two are.</li>
         <li><code>ServiceAccounts.ProvisionAsync</code> on an existing service account reuses it (and still
           mints a fresh key and (re-)applies the requested roles).</li>
       </ul>
