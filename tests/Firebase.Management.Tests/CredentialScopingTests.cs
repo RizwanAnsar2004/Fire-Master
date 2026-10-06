@@ -30,10 +30,18 @@ namespace Firebase.Management.Tests
                 + "}";
         }
 
+        // GoogleCredential.FromJson is obsolete in favor of CredentialFactory, but that API
+        // has no equivalent for "parse this in-memory JSON string" — only files/streams — so
+        // this stays the simplest way to build a credential object for the assertions below
+        // without touching disk.
+#pragma warning disable CS0618
+        private static GoogleCredential FakeUnscopedCredential() => GoogleCredential.FromJson(FakeServiceAccountJson());
+#pragma warning restore CS0618
+
         [Fact]
         public void EnsureScoped_BareServiceAccountKey_ReceivesCloudPlatformScope()
         {
-            var unscoped = GoogleCredential.FromJson(FakeServiceAccountJson());
+            var unscoped = FakeUnscopedCredential();
             Assert.True(unscoped.IsCreateScopedRequired);
 
             var scoped = CredentialScoping.EnsureScoped(unscoped);
@@ -55,7 +63,7 @@ namespace Firebase.Management.Tests
         [Fact]
         public void FirebaseManagementClient_AcceptsBareServiceAccountKey_WithoutThrowing()
         {
-            var unscoped = GoogleCredential.FromJson(FakeServiceAccountJson());
+            var unscoped = FakeUnscopedCredential();
 
             // Construction must not throw even though the raw key carries no scope — scoping
             // happens internally. This is purely about the constructor succeeding; no request
