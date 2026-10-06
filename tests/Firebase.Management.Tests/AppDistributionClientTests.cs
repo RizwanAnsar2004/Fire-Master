@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Firebase.Management.Models;
@@ -87,6 +88,56 @@ namespace Firebase.Management.Tests
 
             Assert.Equal(2, handler.Requests.Count);
             Assert.Equal(HttpMethod.Patch, handler.Requests[1].Method);
+        }
+
+        [Fact]
+        public async Task UploadAsync_WithEmailsOnly_DistributesToTesterEmailsWithNoGroups()
+        {
+            string? distributeBody = null;
+            var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.OK, Fixtures.Load("operation-done-upload-release.json"))
+                .Enqueue(req =>
+                {
+                    distributeBody = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("{}", Encoding.UTF8, "application/json"),
+                    };
+                });
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            await client.AppDistribution.UploadAsync(
+                FakeApp(), _binaryPath, emails: new[] { "tester@example.com" }, cancellationToken: CancellationToken.None);
+
+            Assert.Equal(2, handler.Requests.Count);
+            Assert.EndsWith(":distribute", handler.Requests[1].RequestUri!.ToString());
+            var body = JObject.Parse(distributeBody!);
+            Assert.Equal(new[] { "tester@example.com" }, body["testerEmails"]!.Select(t => t.ToString()));
+            Assert.Empty(body["groupAliases"]!);
+        }
+
+        [Fact]
+        public async Task UploadAsync_WithGroupsAndEmails_DistributesToBoth()
+        {
+            string? distributeBody = null;
+            var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.OK, Fixtures.Load("operation-done-upload-release.json"))
+                .Enqueue(req =>
+                {
+                    distributeBody = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("{}", Encoding.UTF8, "application/json"),
+                    };
+                });
+            var client = new Firebase.Management.FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            await client.AppDistribution.UploadAsync(
+                FakeApp(), _binaryPath, groups: new[] { "qa" }, emails: new[] { "tester@example.com" }, cancellationToken: CancellationToken.None);
+
+            var body = JObject.Parse(distributeBody!);
+            Assert.Equal(new[] { "tester@example.com" }, body["testerEmails"]!.Select(t => t.ToString()));
+            Assert.Equal(new[] { "qa" }, body["groupAliases"]!.Select(t => t.ToString()));
         }
 
         // TC-POS-024: only the AndroidApp overload was covered before this run.

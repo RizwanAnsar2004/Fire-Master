@@ -33,7 +33,7 @@ namespace Firebase.Management
     /// ServiceAccountKey key = await firebase.ServiceAccounts.ProvisionAsync(
     ///     project.ProjectId, "app-admin", new[] { Roles.FirebaseSdkAdmin }, ct);
     ///
-    /// await firebase.AppDistribution.UploadAsync(app, "./app.apk", groups: new[] { "qa" }, notes: "build 42", cancellationToken: ct);
+    /// await firebase.AppDistribution.UploadAsync(app, "./app.apk", groups: new[] { "qa" }, emails: new[] { "tester@example.com" }, notes: "build 42", cancellationToken: ct);
     /// </code>
     /// </example>
     public sealed class FirebaseManagementClient
@@ -78,6 +78,8 @@ namespace Firebase.Management
             {
                 throw new ArgumentNullException(nameof(httpClient));
             }
+
+            credential = CredentialScoping.EnsureScoped(credential);
 
             var transport = new ManagementApiTransport(httpClient, credential);
             var poller = new OperationPoller();

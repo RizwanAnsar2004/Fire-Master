@@ -39,7 +39,11 @@ ServiceAccountKey key = await firebase.ServiceAccounts.ProvisionAsync(
     project.ProjectId, "app-admin", new[] { Roles.FirebaseSdkAdmin }, cancellationToken);
 
 await firebase.AppDistribution.UploadAsync(
-    app, "./app.apk", groups: new[] { "qa" }, notes: "build 42", cancellationToken: cancellationToken);
+    app, "./app.apk",
+    groups: new[] { "qa" },
+    emails: new[] { "tester@example.com" },
+    notes: "build 42",
+    cancellationToken: cancellationToken);
 
 await foreach (FirebaseProject p in firebase.Projects.ListAsync(cancellationToken))
 {

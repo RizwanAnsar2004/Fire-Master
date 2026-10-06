@@ -35,35 +35,38 @@ namespace Firebase.Management.AppDistribution
 
         /// <summary>
         /// Uploads an Android binary (APK or AAB), optionally sets its release
-        /// notes, and optionally distributes it to tester groups — in that
-        /// order, matching the App Distribution upload sequence exactly.
-        /// <paramref name="app"/> supplies the project number internally, so the
-        /// caller never needs to know App Distribution addresses apps by
-        /// project number rather than project id.
+        /// notes, and optionally distributes it to tester groups and/or
+        /// individual tester emails — in that order, matching the App
+        /// Distribution upload sequence exactly. <paramref name="app"/>
+        /// supplies the project number internally, so the caller never needs
+        /// to know App Distribution addresses apps by project number rather
+        /// than project id.
         /// </summary>
         public Task<AppDistributionRelease> UploadAsync(
             AndroidApp app,
             string binaryPath,
             IEnumerable<string>? groups = null,
             string? notes = null,
+            IEnumerable<string>? emails = null,
             CancellationToken cancellationToken = default)
         {
             Guard.NotNull(app, nameof(app));
             Guard.NotNullOrEmpty(binaryPath, nameof(binaryPath));
-            return UploadCoreAsync(app.AppDistributionResourceName, binaryPath, groups, notes, cancellationToken);
+            return UploadCoreAsync(app.AppDistributionResourceName, binaryPath, groups, notes, emails, cancellationToken);
         }
 
-        /// <summary>Uploads an iOS binary (IPA), optionally sets its release notes, and optionally distributes it to tester groups.</summary>
+        /// <summary>Uploads an iOS binary (IPA), optionally sets its release notes, and optionally distributes it to tester groups and/or individual tester emails.</summary>
         public Task<AppDistributionRelease> UploadAsync(
             IosApp app,
             string binaryPath,
             IEnumerable<string>? groups = null,
             string? notes = null,
+            IEnumerable<string>? emails = null,
             CancellationToken cancellationToken = default)
         {
             Guard.NotNull(app, nameof(app));
             Guard.NotNullOrEmpty(binaryPath, nameof(binaryPath));
-            return UploadCoreAsync(app.AppDistributionResourceName, binaryPath, groups, notes, cancellationToken);
+            return UploadCoreAsync(app.AppDistributionResourceName, binaryPath, groups, notes, emails, cancellationToken);
         }
 
         private async Task<AppDistributionRelease> UploadCoreAsync(
@@ -71,6 +74,7 @@ namespace Firebase.Management.AppDistribution
             string binaryPath,
             IEnumerable<string>? groups,
             string? notes,
+            IEnumerable<string>? emails,
             CancellationToken cancellationToken)
         {
             var release = await UploadBinaryAsync(appResourceName, binaryPath, cancellationToken).ConfigureAwait(false);
@@ -81,9 +85,10 @@ namespace Firebase.Management.AppDistribution
             }
 
             var groupList = groups?.ToList() ?? new List<string>();
-            if (groupList.Count > 0)
+            var emailList = emails?.ToList() ?? new List<string>();
+            if (groupList.Count > 0 || emailList.Count > 0)
             {
-                await DistributeAsync(release.Name, groupList, cancellationToken).ConfigureAwait(false);
+                await DistributeAsync(release.Name, groupList, emailList, cancellationToken).ConfigureAwait(false);
             }
 
             return release;
@@ -131,10 +136,10 @@ namespace Firebase.Management.AppDistribution
             await _transport.PatchAsync<JObject>(url, body, cancellationToken).ConfigureAwait(false);
         }
 
-        private async Task DistributeAsync(string releaseName, List<string> groupAliases, CancellationToken cancellationToken)
+        private async Task DistributeAsync(string releaseName, List<string> groupAliases, List<string> testerEmails, CancellationToken cancellationToken)
         {
             var url = $"{BaseUrl}/{releaseName}:distribute";
-            var body = new { testerEmails = Array.Empty<string>(), groupAliases };
+            var body = new { testerEmails, groupAliases };
             await _transport.PostAsync<JObject>(url, body, cancellationToken).ConfigureAwait(false);
         }
 

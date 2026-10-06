@@ -244,7 +244,7 @@
         <span class="badge">netstandard2.0</span>
         <span class="badge">GoogleCredential-only auth</span>
         <span class="badge">no network in unit tests</span>
-        <span class="badge">v0.1.0</span>
+        <span class="badge">v0.2.0</span>
       </div>
     </header>
 
@@ -294,6 +294,17 @@
           service account this credential should belong to, the exact IAM roles it needs and
           where to grant them (org vs. billing account — they're different resources), and how
           to get a key or avoid needing one at all.</p>
+      </div>
+      <div class="callout warn">
+        <div class="label">A bare key file needs scope — this package adds it for you</div>
+        <p><code>GoogleCredential.FromFile(...)</code> on a raw service-account key carries no
+          OAuth scope at all, unlike Application Default Credentials (which already carry
+          scope). Handed to Google unscoped, it fails every request with <code>"Invalid OAuth
+          scope or ID token audience provided"</code> before the call even reaches the API.
+          <code>FirebaseManagementClient</code> detects this (<code>IsCreateScopedRequired</code>)
+          and applies <code>https://www.googleapis.com/auth/cloud-platform</code> internally, so
+          both auth paths above work identically — you never need to call
+          <code>CreateScoped</code> yourself.</p>
       </div>
     </section>
 
@@ -759,20 +770,25 @@ WebApp web = <span class="kw">await</span> firebase.Apps.CreateWebAsync(
       <pre><code>AppDistributionRelease release = <span class="kw">await</span> firebase.AppDistribution.UploadAsync(
     app, <span class="str">"./app-release.apk"</span>,
     groups: <span class="kw">new</span>[] { <span class="str">"qa"</span> },
+    emails: <span class="kw">new</span>[] { <span class="str">"tester@example.com"</span> },
     notes: <span class="str">"build 42"</span>,
     cancellationToken: cancellationToken);
 
 Console.WriteLine($<span class="str">"{release.Outcome}: {release.TestingUri}"</span>);</code></pre>
       <p>Uploads the binary (a single-shot upload, not chunked — the whole file goes up in one request),
         waits for it to finish processing, optionally sets release notes, then optionally distributes to
-        the named tester groups — all three steps in the order App Distribution requires. Skips the notes
-        and/or distribute steps entirely (no error) if you don't pass them.</p>
+        the named tester groups and/or individual tester emails — all three steps in the order App
+        Distribution requires. Skips the notes step if you don't pass <code>notes</code>, and skips the
+        distribute step entirely (no error) if you pass neither <code>groups</code> nor
+        <code>emails</code>.</p>
       <p><code>release.Outcome</code> tells you whether the upload created a new release, updated an
         existing one (e.g. Android re-signed an AAB), or was a no-op because the exact binary was already
         uploaded.</p>
       <p>The <code>groups</code> you pass here must already exist — see
         <a href="#appdistribution-reference">App Distribution, in full</a> for real tester/binary
-        size limits, what this method does and doesn't cover, and how to create a group first.</p>
+        size limits, what this method does and doesn't cover, and how to create a group first.
+        <code>emails</code> has no such prerequisite — App Distribution will invite an address that
+        hasn't been added as a tester before, no group or pre-registration needed.</p>
     </section>
 
     <section id="step-registry">
@@ -838,8 +854,9 @@ FirebaseApp fbApp = registry.GetApp(<span class="str">"acme-prod"</span>); <span
           Distribution dedupes identical binaries — re-uploading the same bytes is a safe no-op).</li>
         <li><strong>Release notes</strong> — a follow-up call, skipped entirely (no error) if you
           don't pass <code>notes</code>.</li>
-        <li><strong>Distribute</strong> — sends to tester <em>groups</em> by alias, skipped
-          entirely (no error) if you don't pass <code>groups</code>.</li>
+        <li><strong>Distribute</strong> — sends to tester <em>groups</em> by alias and/or individual
+          tester <em>emails</em>, skipped entirely (no error) if you pass neither
+          <code>groups</code> nor <code>emails</code>.</li>
       </ol>
 
       <h3>What this package does <em>not</em> implement</h3>
@@ -854,11 +871,6 @@ FirebaseApp fbApp = registry.GetApp(<span class="str">"acme-prod"</span>); <span
           must already exist. Create one once via Console (Release &amp; Monitor → App
           Distribution → Testers &amp; Groups) or <code>firebase appdistribution:group:create</code>
           via <code>firebase-tools</code>.</li>
-        <li><strong>Distributing to individual tester emails.</strong> App Distribution's own
-          <code>:distribute</code> call accepts both <code>testerEmails</code> and
-          <code>groupAliases</code> — this package only exposes the group-alias half, matching its
-          target public API. If you need per-email targeting without a group, this package doesn't
-          reach it today.</li>
         <li><strong>Tester feedback reports.</strong> App Distribution collects in-app tester
           feedback (screenshots, comments); reading or deleting those reports isn't wrapped here.</li>
         <li><strong>AI-driven / scripted release tests.</strong> App Distribution's newer
