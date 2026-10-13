@@ -94,6 +94,15 @@ namespace Firebase.Management.Internal
                     statusCode, reason);
             }
 
+            // "User someone@example.com does not exist." — narrow on purpose: "The project does not exist" is something else.
+            if (System.Text.RegularExpressions.Regex.IsMatch(message, @"\b(User|Group|Service account|serviceAccount):?\s*\S+\s+does not exist", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            {
+                return new MemberNotFoundException(
+                    $"{message} Google has no account for that member — an email address must be a Google account (or a Google " +
+                    "Workspace / Cloud Identity user) to be given access.",
+                    statusCode, reason);
+            }
+
             if (ContainsMarker(message, "do not belong to a permitted customer") || ContainsMarker(rawBodyForMarkerSearch, "allowedPolicyMemberDomains"))
             {
                 return new MemberNotAllowedException(

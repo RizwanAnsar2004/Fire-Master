@@ -45,10 +45,14 @@ await firebase.AppDistribution.UploadAsync(
     notes: "build 42",
     cancellationToken: cancellationToken);
 
-// A project this credential created is visible only to the credential itself — make people admins of it.
-// Bare emails become user:…; nothing is written when everyone already has the role.
-await firebase.Projects.GrantRoleAsync(
-    project.ProjectId, "roles/firebase.admin", new[] { "admin@example.com" }, cancellationToken);
+// A project this credential created is visible only to the credential itself — make people Firebase admins
+// of it. Per-person outcome (Added / AlreadyAdmin / Refused + why); one address that is not a Google account
+// does not stop the others. Bare emails become user:…; nothing is written when everyone already is an admin.
+IReadOnlyList<AdminGrantResult> admins = await firebase.Projects.AddFirebaseAdminsAsync(
+    project.ProjectId, new[] { "admin@example.com", "store-owner@example.com" }, cancellationToken);
+
+// Any other role, all-or-nothing:
+await firebase.Projects.GrantRoleAsync(project.ProjectId, Roles.FirebaseViewer, new[] { "group:team@example.com" }, cancellationToken);
 
 await foreach (FirebaseProject p in firebase.Projects.ListAsync(cancellationToken))
 {
@@ -138,6 +142,8 @@ catchable exceptions:
   403). `Permission` names the missing IAM permission when Google says which.
 - `ApiNotEnabledException` — an API the call needs is not enabled in the project
   the credential's requests are billed to (`SERVICE_DISABLED`).
+- `MemberNotFoundException` — granting a role was refused because Google has no
+  account for the member (an email address that is not a Google account).
 - `MemberNotAllowedException` — granting a role was refused because the member is
   outside the organization's allowed domains (`iam.allowedPolicyMemberDomains`),
   typically a personal Gmail account.

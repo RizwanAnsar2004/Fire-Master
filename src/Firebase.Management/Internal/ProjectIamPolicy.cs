@@ -18,8 +18,8 @@ namespace Firebase.Management.Internal
     {
         private const int MaxAttempts = 5;
 
-        /// <returns>Whether the policy was written (false when every grant was already in place and skipping was allowed).</returns>
-        public static async Task<bool> AddAsync(
+        /// <returns>The grants that were not there before (empty when every grant was already in place).</returns>
+        public static async Task<IReadOnlyCollection<(string Role, string Member)>> AddAsync(
             CloudResourceManagerService resourceManager,
             string projectId,
             IReadOnlyCollection<(string Role, string Member)> grants,
@@ -28,7 +28,7 @@ namespace Firebase.Management.Internal
         {
             if (grants.Count == 0)
             {
-                return false;
+                return Array.Empty<(string, string)>();
             }
 
             var resource = $"projects/{projectId}";
@@ -50,7 +50,7 @@ namespace Firebase.Management.Internal
                 }
 
                 policy.Bindings ??= new List<CrmData.Binding>();
-                var changed = false;
+                var added = new List<(string Role, string Member)>();
                 foreach (var (role, member) in grants)
                 {
                     var binding = policy.Bindings.FirstOrDefault(b => b.Role == role);
@@ -63,20 +63,20 @@ namespace Firebase.Management.Internal
                     if (!binding.Members.Contains(member))
                     {
                         binding.Members.Add(member);
-                        changed = true;
+                        added.Add((role, member));
                     }
                 }
 
-                if (!changed && skipWhenUnchanged)
+                if (added.Count == 0 && skipWhenUnchanged)
                 {
-                    return false;
+                    return added;
                 }
 
                 try
                 {
                     await resourceManager.Projects.SetIamPolicy(new CrmData.SetIamPolicyRequest { Policy = policy }, resource)
                         .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-                    return true;
+                    return added;
                 }
                 catch (Google.GoogleApiException ex) when (ex.HttpStatusCode == HttpStatusCode.Conflict)
                 {

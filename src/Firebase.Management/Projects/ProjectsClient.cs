@@ -1,6 +1,6 @@
-using System.Linq;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -90,8 +90,67 @@ namespace Firebase.Management.Projects
                 .Select(m => (role, Principal(m.Trim())))
                 .Distinct()
                 .ToList();
-            return ProjectIamPolicy.AddAsync(_resourceManager, projectId, grants, skipWhenUnchanged: true, cancellationToken);
+            return GrantAsync(projectId, grants, cancellationToken);
         }
+
+        private async Task<bool> GrantAsync(string projectId, List<(string Role, string Member)> grants, CancellationToken cancellationToken)
+            => (await ProjectIamPolicy.AddAsync(_resourceManager, projectId, grants, skipWhenUnchanged: true, cancellationToken).ConfigureAwait(false)).Count > 0;
+
+        /// <summary>
+        /// Makes each member a Firebase admin (<see cref="Roles.FirebaseAdmin"/>) of the project and reports, per member,
+        /// whether they were added, already were one, or were refused. One bad member — an address that is not a Google
+        /// account (<see cref="Exceptions.MemberNotFoundException"/>) or outside the organization's allowed domains
+        /// (<see cref="Exceptions.MemberNotAllowedException"/>) — does not stop the others: everyone is tried in one policy
+        /// update first, and only if Google refuses a member is each tried on their own. Failures that are not about a
+        /// member (no permission on the project, a rejected credential) are thrown as usual. Members are written as for
+        /// <see cref="GrantRoleAsync"/>; nothing is written when everyone already is an admin.
+        /// </summary>
+        public async Task<IReadOnlyList<AdminGrantResult>> AddFirebaseAdminsAsync(string projectId, IEnumerable<string> members, CancellationToken cancellationToken)
+        {
+            Guard.NotNullOrEmpty(projectId, nameof(projectId));
+            Guard.NotNull(members, nameof(members));
+
+            var principals = members.Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => Principal(m.Trim())).Distinct().ToList();
+            if (principals.Count == 0)
+            {
+                return Array.Empty<AdminGrantResult>();
+            }
+
+            try
+            {
+                var added = await ProjectIamPolicy.AddAsync(
+                    _resourceManager, projectId, principals.Select(p => (Roles.FirebaseAdmin, p)).ToList(), skipWhenUnchanged: true, cancellationToken).ConfigureAwait(false);
+                return principals
+                    .Select(p => new AdminGrantResult(p, added.Any(a => a.Member == p) ? AdminGrantOutcome.Added : AdminGrantOutcome.AlreadyAdmin))
+                    .ToList();
+            }
+            catch (FirebaseManagementException ex) when (IsAboutAMember(ex))
+            {
+                if (principals.Count == 1)
+                {
+                    return new[] { new AdminGrantResult(principals[0], AdminGrantOutcome.Refused, ex) };
+                }
+            }
+
+            // Google refused the batch because of somebody in it: find out who, one at a time.
+            var results = new List<AdminGrantResult>();
+            foreach (var principal in principals)
+            {
+                try
+                {
+                    var added = await ProjectIamPolicy.AddAsync(
+                        _resourceManager, projectId, new[] { (Roles.FirebaseAdmin, principal) }, skipWhenUnchanged: true, cancellationToken).ConfigureAwait(false);
+                    results.Add(new AdminGrantResult(principal, added.Count > 0 ? AdminGrantOutcome.Added : AdminGrantOutcome.AlreadyAdmin));
+                }
+                catch (FirebaseManagementException ex) when (IsAboutAMember(ex))
+                {
+                    results.Add(new AdminGrantResult(principal, AdminGrantOutcome.Refused, ex));
+                }
+            }
+            return results;
+        }
+
+        private static bool IsAboutAMember(FirebaseManagementException ex) => ex is MemberNotFoundException || ex is MemberNotAllowedException;
 
         private static string Principal(string member) =>
             member.Contains(":") ? member
