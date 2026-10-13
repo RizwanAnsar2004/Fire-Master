@@ -33,7 +33,7 @@ namespace Firebase.Management.Internal
             => new BaseClientService.Initializer
             {
                 ApplicationName = ApplicationName,
-                HttpClientInitializer = credential,
+                HttpClientInitializer = new TranslatingCredential(credential),
                 HttpClientFactory = new InjectedHttpClientFactory(httpClient),
                 DefaultExponentialBackOffPolicy = ExponentialBackOffPolicy.RecommendedOrDefault,
             };

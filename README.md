@@ -121,6 +121,18 @@ catchable exceptions:
 - `ProjectQuotaExceededException` — project-creation quota exhausted.
 - `ProjectIdUnavailableException` — the requested project id is taken (ids are
   globally unique across all of Google Cloud).
+- `ProjectParentRequiredException` — Google refused to create a project with no
+  parent. A service account can only create projects inside an organization or
+  folder: set `CreateProjectRequest.Organization` (and `OrganizationIsFolder`) to
+  one the credential holds `roles/resourcemanager.projectCreator` on.
+- `CredentialRejectedException` — Google would not accept the credential at all:
+  its token endpoint refused it (`invalid_grant: account not found` — a disabled
+  or deleted service account; `Invalid JWT Signature` — a deleted or revoked key)
+  or an API answered 401. Raised the same way from every client.
+- `PermissionDeniedException` — authenticated, but missing a role (any other
+  403). `Permission` names the missing IAM permission when Google says which.
+- `ApiNotEnabledException` — an API the call needs is not enabled in the project
+  the credential's requests are billed to (`SERVICE_DISABLED`).
 - `ServiceAccountKeyCreationDisabledException` — the
   `iam.disableServiceAccountKeyCreation` organization policy is enforced for
   the target project (the default for organizations created on or after

@@ -55,8 +55,42 @@ namespace Firebase.Management.Internal
             return Map(ex.HttpStatusCode, message, reason, ex.Error?.ErrorResponseContent ?? ex.Message);
         }
 
+        /// <summary>
+        /// Google's token endpoint refused the credential before any API was called — a disabled or deleted service
+        /// account (<c>invalid_grant: account not found</c>), a deleted or revoked key (<c>invalid_grant: Invalid JWT
+        /// Signature</c>), and so on. Surfaced as <see cref="CredentialRejectedException"/> rather than leaking
+        /// Google.Apis.Auth's own exception type.
+        /// </summary>
+        public static CredentialRejectedException FromTokenResponse(Google.Apis.Auth.OAuth2.Responses.TokenResponseException ex)
+        {
+            var code = ex.Error?.Error;
+            var description = ex.Error?.ErrorDescription;
+            var detail = string.IsNullOrEmpty(description) ? code ?? ex.Message : $"{code}: {description}";
+            return new CredentialRejectedException(
+                $"Google rejected the credential ({detail}). The service account may be disabled or deleted, or the key " +
+                "deleted or revoked — check it under IAM & Admin → Service Accounts.",
+                ex.StatusCode, code, ex);
+        }
+
         private static FirebaseManagementException Map(HttpStatusCode statusCode, string message, string? reason, string? rawBodyForMarkerSearch)
         {
+            // Checked first and on any status: Google has answered this with more than one status code.
+            if (ContainsMarker(message, "without a parent") || ContainsMarker(rawBodyForMarkerSearch, "without a parent"))
+            {
+                return new ProjectParentRequiredException(
+                    $"{message} A service account can only create projects inside an organization or folder: set " +
+                    "CreateProjectRequest.Organization (and OrganizationIsFolder for a folder) to one the credential holds " +
+                    "roles/resourcemanager.projectCreator on.",
+                    statusCode, reason);
+            }
+
+            if (statusCode == HttpStatusCode.Unauthorized)
+            {
+                return new CredentialRejectedException(
+                    $"{message} Google did not accept the credential — the service account may be disabled or deleted, or the " +
+                    "key deleted or revoked.",
+                    statusCode, reason);
+            }
             if (statusCode == HttpStatusCode.Conflict)
             {
                 // 409 is overloaded across these APIs: "ALREADY_EXISTS" (a real create
@@ -91,6 +125,20 @@ namespace Firebase.Management.Internal
                 }
             }
 
+            if (statusCode == HttpStatusCode.Forbidden)
+            {
+                if (reason == "SERVICE_DISABLED" || reason == "accessNotConfigured" ||
+                    ContainsMarker(rawBodyForMarkerSearch, "SERVICE_DISABLED") ||
+                    ContainsMarker(message, "has not been used in project") || ContainsMarker(message, "it is disabled"))
+                {
+                    return new ApiNotEnabledException(message, statusCode, reason ?? "SERVICE_DISABLED");
+                }
+
+                // Every other 403: authenticated, but missing a role.
+                return new PermissionDeniedException(
+                    $"{message} The credential is missing a role this call needs.", statusCode, reason ?? "PERMISSION_DENIED");
+            }
+
             if ((int)statusCode == 429)
             {
                 return new ProjectQuotaExceededException(message, statusCode, reason ?? "RESOURCE_EXHAUSTED");
@@ -99,7 +147,9 @@ namespace Firebase.Management.Internal
             return new FirebaseManagementException(message, statusCode, reason);
         }
 
-        private static bool ContainsKeyCreationDisabledMarker(string? text)
-            => text != null && text.IndexOf("disableServiceAccountKeyCreation", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        private static bool ContainsKeyCreationDisabledMarker(string? text) => ContainsMarker(text, "disableServiceAccountKeyCreation");
+
+        private static bool ContainsMarker(string? text, string marker)
+            => text != null && text.IndexOf(marker, System.StringComparison.OrdinalIgnoreCase) >= 0;
     }
 }

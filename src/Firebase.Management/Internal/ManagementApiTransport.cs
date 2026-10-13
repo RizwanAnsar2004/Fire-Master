@@ -195,7 +195,15 @@ namespace Firebase.Management.Internal
         private async Task AttachAuthorizationAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var tokenAccess = (ITokenAccess)_credential;
-            var accessToken = await tokenAccess.GetAccessTokenForRequestAsync(null, cancellationToken).ConfigureAwait(false);
+            string accessToken;
+            try
+            {
+                accessToken = await tokenAccess.GetAccessTokenForRequestAsync(null, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Google.Apis.Auth.OAuth2.Responses.TokenResponseException ex)
+            {
+                throw ExceptionMapper.FromTokenResponse(ex);
+            }
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         }
 
