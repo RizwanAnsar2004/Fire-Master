@@ -84,6 +84,16 @@ namespace Firebase.Management.Internal
                     statusCode, reason);
             }
 
+            // Also status-independent. Google's live wording (seen against a 2026 secure-by-default organization) is
+            // "Key creation is not allowed on this service account." with no constraint name in it.
+            if (ContainsKeyCreationDisabledMarker(message) || ContainsKeyCreationDisabledMarker(rawBodyForMarkerSearch))
+            {
+                return new ServiceAccountKeyCreationDisabledException(
+                    $"{message} The organization policy iam.disableServiceAccountKeyCreation (on by default for organizations " +
+                    "created since May 2024) blocks it; an organization policy administrator can relax it for this project or folder.",
+                    statusCode, reason);
+            }
+
             if (statusCode == HttpStatusCode.Unauthorized)
             {
                 return new CredentialRejectedException(
@@ -147,7 +157,8 @@ namespace Firebase.Management.Internal
             return new FirebaseManagementException(message, statusCode, reason);
         }
 
-        private static bool ContainsKeyCreationDisabledMarker(string? text) => ContainsMarker(text, "disableServiceAccountKeyCreation");
+        private static bool ContainsKeyCreationDisabledMarker(string? text) =>
+            ContainsMarker(text, "disableServiceAccountKeyCreation") || ContainsMarker(text, "Key creation is not allowed");
 
         private static bool ContainsMarker(string? text, string marker)
             => text != null && text.IndexOf(marker, System.StringComparison.OrdinalIgnoreCase) >= 0;

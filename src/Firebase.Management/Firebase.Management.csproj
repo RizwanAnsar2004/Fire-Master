@@ -9,7 +9,7 @@
 
   <PropertyGroup>
     <PackageId>fire_master</PackageId>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <Authors>Firebase.Management contributors</Authors>
     <Description>Provisions and manages many Firebase projects (create projects, register apps, mint service account keys, upload App Distribution builds) from a single Google credential. Complements FirebaseAdmin, which is runtime-only.</Description>
     <PackageTags>firebase;google-cloud;management;provisioning</PackageTags>

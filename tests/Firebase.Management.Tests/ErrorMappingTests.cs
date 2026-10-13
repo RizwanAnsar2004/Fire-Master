@@ -176,6 +176,24 @@ namespace Firebase.Management.Tests
                 client.ServiceAccounts.ProvisionAsync("acme-prod", "app-admin", Array.Empty<string>(), CancellationToken.None));
         }
 
+        [Theory]
+        [InlineData(HttpStatusCode.BadRequest, "FAILED_PRECONDITION")]
+        [InlineData(HttpStatusCode.Forbidden, "PERMISSION_DENIED")]
+        public async Task Googles_live_key_creation_refusal_wording_is_recognised(HttpStatusCode status, string googleStatus)
+        {
+            // The exact message a real secure-by-default organization returned — it does not name the constraint.
+            var handler = new FakeHttpMessageHandler()
+                .EnqueueJson(HttpStatusCode.OK, Fixtures.Load("service-account.json"))
+                .EnqueueJson(status, Error((int)status, googleStatus, "Key creation is not allowed on this service account."));
+            var client = new FirebaseManagementClient(FakeCredential(), new HttpClient(handler));
+
+            var error = await Assert.ThrowsAsync<ServiceAccountKeyCreationDisabledException>(() =>
+                client.ServiceAccounts.ProvisionAsync("acme-prod", "app-admin", Array.Empty<string>(), CancellationToken.None));
+
+            Assert.Contains("Key creation is not allowed on this service account.", error.Message);
+            Assert.Contains("iam.disableServiceAccountKeyCreation", error.Message);
+        }
+
         [Fact]
         public void Every_new_error_is_still_a_FirebaseManagementException()
         {
