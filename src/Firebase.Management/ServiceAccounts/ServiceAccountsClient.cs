@@ -25,7 +25,6 @@ namespace Firebase.Management.ServiceAccounts
     /// </summary>
     public sealed class ServiceAccountsClient
     {
-        private const int MaxPolicyUpdateAttempts = 5;
 
         private readonly IamService _iam;
         private readonly CloudResourceManagerService _resourceManager;
@@ -140,71 +139,9 @@ namespace Firebase.Management.ServiceAccounts
 
         private async Task GrantProjectRolesAsync(string projectId, string serviceAccountEmail, IEnumerable<string> roles, CancellationToken cancellationToken)
         {
-            var roleList = roles?.ToList() ?? new List<string>();
-            if (roleList.Count == 0)
-            {
-                return;
-            }
-
             var member = $"serviceAccount:{serviceAccountEmail}";
-            var resource = $"projects/{projectId}";
-
-            for (var attempt = 0; attempt < MaxPolicyUpdateAttempts; attempt++)
-            {
-                if (attempt > 0)
-                {
-                    await Task.Delay(TimeSpan.FromMilliseconds(250 * Math.Pow(2, attempt - 1)), cancellationToken).ConfigureAwait(false);
-                }
-
-                CrmData.Policy policy;
-                try
-                {
-                    policy = await _resourceManager.Projects.GetIamPolicy(new CrmData.GetIamPolicyRequest(), resource).ExecuteAsync(cancellationToken).ConfigureAwait(false);
-                }
-                catch (Google.GoogleApiException ex)
-                {
-                    throw ExceptionMapper.FromGoogleApiException(ex);
-                }
-
-                policy.Bindings ??= new List<CrmData.Binding>();
-                foreach (var role in roleList)
-                {
-                    var binding = policy.Bindings.FirstOrDefault(b => b.Role == role);
-                    if (binding == null)
-                    {
-                        binding = new CrmData.Binding { Role = role, Members = new List<string>() };
-                        policy.Bindings.Add(binding);
-                    }
-                    binding.Members ??= new List<string>();
-                    if (!binding.Members.Contains(member))
-                    {
-                        binding.Members.Add(member);
-                    }
-                }
-
-                try
-                {
-                    await _resourceManager.Projects.SetIamPolicy(new CrmData.SetIamPolicyRequest { Policy = policy }, resource)
-                        .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-                    return;
-                }
-                catch (Google.GoogleApiException ex) when (ex.HttpStatusCode == HttpStatusCode.Conflict)
-                {
-                    // "There were concurrent policy changes" (etag mismatch) — re-read, re-append, retry.
-                    // Swallowed regardless of which attempt this is: the loop itself is the
-                    // retry budget, and falling through to the dedicated exception below (not
-                    // the generic Conflict mapping, which means something else entirely for
-                    // project/app/service-account creation) is what makes exhaustion here
-                    // distinguishable from "id already taken" by a caller catching exceptions.
-                }
-                catch (Google.GoogleApiException ex)
-                {
-                    throw ExceptionMapper.FromGoogleApiException(ex);
-                }
-            }
-
-            throw new FirebaseManagementException(
-                $"Failed to update the IAM policy for project '{projectId}' after {MaxPolicyUpdateAttempts} attempts due to repeated concurrent-update (etag) conflicts.");
+            var grants = (roles ?? Enumerable.Empty<string>()).Select(role => (role, member)).ToList();
+            await ProjectIamPolicy.AddAsync(_resourceManager, projectId, grants, skipWhenUnchanged: false, cancellationToken).ConfigureAwait(false);
         }
 
         private async Task<ServiceAccountKey> CreateKeyAsync(IamData.ServiceAccount serviceAccount, CancellationToken cancellationToken)

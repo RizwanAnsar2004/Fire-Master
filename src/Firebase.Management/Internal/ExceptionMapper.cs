@@ -94,6 +94,14 @@ namespace Firebase.Management.Internal
                     statusCode, reason);
             }
 
+            if (ContainsMarker(message, "do not belong to a permitted customer") || ContainsMarker(rawBodyForMarkerSearch, "allowedPolicyMemberDomains"))
+            {
+                return new MemberNotAllowedException(
+                    $"{message} The organization only allows members from its own domain (iam.allowedPolicyMemberDomains); use an " +
+                    "account in that domain or have an organization policy administrator relax it.",
+                    statusCode, reason);
+            }
+
             if (statusCode == HttpStatusCode.Unauthorized)
             {
                 return new CredentialRejectedException(

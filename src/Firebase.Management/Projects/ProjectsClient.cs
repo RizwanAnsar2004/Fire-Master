@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -67,6 +68,35 @@ namespace Firebase.Management.Projects
 
             return await AddFirebaseAsync(request.ProjectId, cancellationToken).ConfigureAwait(false);
         }
+
+        /// <summary>
+        /// Grants <paramref name="role"/> on the project to each of <paramref name="members"/> — e.g. making people Firebase
+        /// admins of a project this credential created, which otherwise only the credential itself can open. A member is
+        /// an IAM principal (<c>user:a@b.com</c>, <c>group:…</c>, <c>serviceAccount:…</c>, <c>domain:…</c>); a bare email
+        /// is taken as <c>user:</c>, or <c>serviceAccount:</c> for a <c>*.gserviceaccount.com</c> address. Safe to call on
+        /// every build: when everyone already has the role nothing is written. Organizations that restrict members to
+        /// their own domain refuse outside accounts with <see cref="Exceptions.PermissionDeniedException"/> or a
+        /// <see cref="Exceptions.FirebaseManagementException"/> naming the policy.
+        /// </summary>
+        /// <returns>Whether the project's IAM policy changed.</returns>
+        public Task<bool> GrantRoleAsync(string projectId, string role, IEnumerable<string> members, CancellationToken cancellationToken)
+        {
+            Guard.NotNullOrEmpty(projectId, nameof(projectId));
+            Guard.NotNullOrEmpty(role, nameof(role));
+            Guard.NotNull(members, nameof(members));
+
+            var grants = members
+                .Where(m => !string.IsNullOrWhiteSpace(m))
+                .Select(m => (role, Principal(m.Trim())))
+                .Distinct()
+                .ToList();
+            return ProjectIamPolicy.AddAsync(_resourceManager, projectId, grants, skipWhenUnchanged: true, cancellationToken);
+        }
+
+        private static string Principal(string member) =>
+            member.Contains(":") ? member
+            : member.EndsWith(".gserviceaccount.com", StringComparison.OrdinalIgnoreCase) ? "serviceAccount:" + member
+            : "user:" + member;
 
         /// <summary>Retrieves a single Firebase project by id.</summary>
         public Task<FirebaseProject> GetAsync(string projectId, CancellationToken cancellationToken)
