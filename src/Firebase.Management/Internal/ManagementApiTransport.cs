@@ -181,7 +181,7 @@ namespace Firebase.Management.Internal
         {
             var exponentialMillis = BaseDelayMillis * Math.Pow(2, attempt - 1);
             // System.Random is not thread-safe, and this transport is designed to be shared as a
-            // singleton behind FirebaseManagementClient (see README/docs/integration.html) — under
+            // singleton behind FirebaseManagementClient (see README/docs/index.html) — under
             // concurrent retries, multiple threads could call Next() on the same instance at once.
             // netstandard2.0 has no Random.Shared, so a lock is the minimal safe fix here.
             int jitterMillis;
