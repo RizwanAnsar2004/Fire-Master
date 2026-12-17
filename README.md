@@ -111,7 +111,7 @@ like an admin credential.
 
 Found a security problem in this package? Please report it privately through
 GitHub's "Report a vulnerability" on the
-[repository's Security tab](https://github.com/RizwanAnsar2004/Firebase-wrapper/security)
+[repository's Security tab](https://github.com/RizwanAnsar2004/Fire-Master/security)
 instead of opening a public issue.
 
 ## `FirebaseAppRegistry`
