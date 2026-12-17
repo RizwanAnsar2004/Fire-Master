@@ -1,0 +1,49 @@
+# Publishes FireMaster.Management to nuget.org via NuGet Trusted Publishing (no stored API key).
+# Runs only when started by hand (Actions tab -> "Publish to NuGet" -> Run workflow)
+# or when a version tag such as v0.5.0 is pushed. Never runs on ordinary pushes.
+name: Publish to NuGet
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+  id-token: write # lets NuGet/login exchange GitHub's OIDC token for a short-lived API key
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Check tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version=$(grep -oP '(?<=<Version>)[^<]+' src/Firebase.Management/Firebase.Management.csproj)
+          if [ "$tag" != "$version" ]; then
+            echo "::error::Tag v$tag does not match <Version>$version</Version> in the .csproj"
+            exit 1
+          fi
+
+      - name: Test
+        run: dotnet test -c Release
+
+      - name: Pack
+        run: dotnet pack src/Firebase.Management -c Release -o ./nupkg
+
+      - name: NuGet login (Trusted Publishing)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: Rizwan_Ansar # nuget.org username (profile name), not an email
+
+      - name: Push to nuget.org
+        run: dotnet nuget push ./nupkg/*.nupkg --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
