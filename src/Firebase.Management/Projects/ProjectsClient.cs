@@ -20,8 +20,8 @@ namespace Firebase.Management.Projects
     /// the vertical slice every other client in this package follows: a Cloud
     /// Resource Manager project create (generated client), an optional billing
     /// link (generated client), Service Usage's <c>batchEnable</c> and Firebase
-    /// Management's <c>addFirebase</c> (both hand-written REST, since no
-    /// generated client exists for either), each polled to completion internally.
+    /// Management's <c>addFirebase</c> (both hand-written REST, through
+    /// <see cref="Internal.ManagementApiTransport"/>), each polled to completion internally.
     /// </summary>
     public sealed class ProjectsClient
     {

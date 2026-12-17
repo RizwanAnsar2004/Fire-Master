@@ -14,9 +14,9 @@ namespace Firebase.Management.Internal
     /// <summary>
     /// The only place in this package that knows a raw URL, host, or HTTP verb
     /// for the Firebase Management, App Distribution, and Service Usage REST
-    /// APIs (constraint 3: no generated .NET client exists for these, so we
-    /// hand-write the calls; when they break, this is the one file that needs
-    /// to change). Cloud Resource Manager, Cloud Billing, and IAM go through
+    /// APIs. These calls are hand-written rather than going through Google's
+    /// generated clients for those APIs; when they break, this is the one file
+    /// that needs to change. Cloud Resource Manager, Cloud Billing, and IAM go through
     /// their generated Google.Apis.* clients instead — see
     /// <see cref="InjectedHttpClientFactory"/> for how those share the same
     /// constructor-injected <see cref="HttpClient"/>.

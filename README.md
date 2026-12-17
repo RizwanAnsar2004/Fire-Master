@@ -136,14 +136,19 @@ FirebaseApp app = registry.GetApp("acme-prod");
 - No public method ever returns a Google long-running `Operation` — polling
   happens inside the package; every public method returns a finished, typed
   resource.
+- Google's own .NET support for this is scattered across separate low-level,
+  generated clients, one per API: Cloud Resource Manager, Cloud Billing, IAM,
+  Firebase Management, App Distribution. Each has its own long-running
+  operations, error format and retry needs. This package puts them behind one
+  client and one credential.
 - `Google.Apis.CloudResourceManager.v3`, `Google.Apis.Iam.v1`, and
-  `Google.Apis.CloudBilling.v1` are used where a generated client exists, but
-  none of their types appear in this package's public surface — everything is
-  mapped to this package's own DTOs. The Firebase Management API and App
-  Distribution API have no usable generated .NET client, so those go through a
-  small hand-written REST transport (`ManagementApiTransport`, internal) —
-  the only place in the codebase with a raw URL, so when either API changes,
-  one file changes.
+  `Google.Apis.CloudBilling.v1` are used internally, but none of their types
+  appear in this package's public surface — everything is mapped to this
+  package's own DTOs. The Firebase Management, App Distribution and Service
+  Usage calls go through a small hand-written REST transport
+  (`ManagementApiTransport`, internal) instead of Google's generated clients
+  for those APIs — the only place in the codebase with a raw URL, so when
+  any of those APIs changes, one file changes.
 - `ServiceAccountKey` never serializes or prints its private key material
   (`[JsonIgnore]` + a `ToString()` override) — this package does not persist
   keys for you (see "What this is not"); read `PrivateKeyJson` explicitly and
