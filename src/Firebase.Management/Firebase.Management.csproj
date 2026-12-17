@@ -16,6 +16,8 @@
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/RizwanAnsar2004/Firebase-wrapper.git</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/RizwanAnsar2004/Firebase-wrapper</PackageProjectUrl>
   </PropertyGroup>
 
   <ItemGroup>

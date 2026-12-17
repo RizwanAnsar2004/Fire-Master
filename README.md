@@ -6,6 +6,10 @@ account keys, and upload builds to App Distribution. `FirebaseAdmin` is
 runtime-only and single-project — it cannot do any of this. `Firebase.Management`
 is the missing management layer that sits next to it, not on top of it.
 
+> This is an independent, community project. It is not affiliated with,
+> endorsed by, or supported by Google or Firebase. "Firebase" and "Google
+> Cloud" are trademarks of Google LLC.
+
 ## Install
 
 ```
@@ -77,6 +81,35 @@ Federation.
   after a partial failure, but this package holds no state of its own —
   consumers own their own storage.
 - Not a CLI.
+
+## Security
+
+This package can create Google Cloud projects, mint service account keys, and
+grant IAM roles. Whatever credential you hand it can do the same, so treat it
+like an admin credential.
+
+- **Give the provisioning credential only the roles it needs.** For example,
+  `roles/resourcemanager.projectCreator` on one folder or organization, and
+  `roles/billing.user` on one billing account. Don't use an Owner credential.
+  Prefer Workload Identity Federation or the metadata server over a key file
+  for the provisioner itself.
+- **Store the keys it mints like passwords.** `ServiceAccounts.ProvisionAsync`
+  returns a long-lived private key. Put it in a secret manager or encrypted
+  storage. Never commit it, log it, or send it to a client app. Delete keys
+  you no longer use.
+- **Expect key creation to be blocked in newer organizations.** Organizations
+  created on or after 2024-05-03 enforce `iam.disableServiceAccountKeyCreation`
+  by default. When that happens, `ProvisionAsync` throws
+  `ServiceAccountKeyCreationDisabledException` (see below) rather than failing
+  silently.
+- **Check who you grant roles to.** `AddFirebaseAdminsAsync` and
+  `GrantRoleAsync` give real access to the project. Validate any email
+  addresses that come from user input before passing them in.
+
+Found a security problem in this package? Please report it privately through
+GitHub's "Report a vulnerability" on the
+[repository's Security tab](https://github.com/RizwanAnsar2004/Firebase-wrapper/security)
+instead of opening a public issue.
 
 ## `FirebaseAppRegistry`
 
@@ -163,3 +196,7 @@ endpoints in this repository yet; if added later, they belong in a separate
 project, gated behind an explicit opt-in environment variable, and excluded
 from CI — they would permanently consume real project quota (see
 docs/research-findings.md, Q10).
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
