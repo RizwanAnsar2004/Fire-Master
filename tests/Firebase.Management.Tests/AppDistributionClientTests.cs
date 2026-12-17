@@ -161,9 +161,8 @@ namespace Firebase.Management.Tests
             Assert.Contains("/upload/v1/projects/123456789012/apps/1:123456789012:ios:xyz789/releases:upload", handler.Requests.Single().RequestUri!.ToString());
         }
 
-        // TC-NEG-011: originally found UploadAsync leaking a raw FileNotFoundException; fixed
-        // during this QA pass (see BUG_REPORT.md) to wrap file I/O failures in the package's own
-        // typed exception, consistent with every other failure mode.
+        // TC-NEG-011: UploadAsync once leaked a raw FileNotFoundException; it now wraps file I/O
+        // failures in the package's own typed exception, consistent with every other failure mode.
         [Fact]
         public async Task UploadAsync_FileDoesNotExist_ThrowsTypedExceptionNotRawFileNotFoundException()
         {

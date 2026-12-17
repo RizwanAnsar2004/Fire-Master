@@ -195,9 +195,8 @@ namespace Firebase.Management.Tests
             Assert.Contains("/webApps/1:1:web:a/config", handler.Requests[0].RequestUri!.ToString());
         }
 
-        // TC-NEG-008: BUG-002 fixed — CreateAndroidAsync now guards against null/empty
-        // packageName instead of silently omitting it from the request body (see BUG_REPORT.md;
-        // the omission-not-validation behavior this test used to document was the bug).
+        // TC-NEG-008: CreateAndroidAsync guards against null/empty packageName instead of
+        // silently omitting it from the request body.
         [Fact]
         public async Task CreateAndroidAsync_NullPackageName_ThrowsArgumentNullExceptionBeforeAnyHttpCall()
         {

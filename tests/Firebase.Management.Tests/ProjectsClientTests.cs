@@ -230,8 +230,8 @@ namespace Firebase.Management.Tests
                 client.Projects.CreateAsync(new CreateProjectRequest { ProjectId = projectId! }, CancellationToken.None));
         }
 
-        // TC-NEG-007: BUG-002 fixed — GetAsync now guards against null/empty projectId instead of
-        // silently sending a malformed URL (see BUG_REPORT.md).
+        // TC-NEG-007: GetAsync guards against null/empty projectId instead of silently sending
+        // a malformed URL.
         [Fact]
         public async Task GetAsync_NullProjectId_ThrowsArgumentNullExceptionBeforeAnyHttpCall()
         {

@@ -224,8 +224,8 @@ namespace Firebase.Management.Tests
         // dequeue is the 200 meant for it rather than some other call's first attempt. Narrowed
         // to what a strict-order fake queue can actually prove: concurrent calls that each
         // succeed on the first attempt don't corrupt shared state or crash. This does NOT
-        // exercise the retry/backoff path concurrently — see BUG_REPORT.md for why the
-        // `System.Random` jitter thread-safety question remains genuinely open, not proven safe.
+        // exercise the retry/backoff path concurrently, so whether the `System.Random` jitter
+        // is thread-safe under concurrent retries remains open, not proven safe.
         [Fact]
         public async Task ConcurrentCalls_ShareOneTransportWithoutCorruption()
         {

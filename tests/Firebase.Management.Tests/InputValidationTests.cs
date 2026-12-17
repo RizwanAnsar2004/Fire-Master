@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Firebase.Management.Tests
 {
-    // Regression coverage for BUG-002 (.system-tester/2026-09-06_01-06-47/BUG_REPORT.md): every
+    // Regression coverage for input validation: every
     // public method that previously accepted null/empty strings with no guard now throws
     // immediately, before any HTTP call, rather than silently sending malformed requests or
     // omitting required fields. One file so the fix's full scope is visible in one place, rather

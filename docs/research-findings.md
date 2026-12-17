@@ -1,11 +1,11 @@
-# Research findings — Milestone 0
+# API research notes
 
 All findings checked **2026-09-05** unless noted otherwise. Sources: live Google
 discovery documents (fetched today), `firebase-tools` source at commit
 `ecda4df52cc2f5b9d124f1fbe654ee053db55333` (read as specification, not copied),
 NuGet gallery, and Google Cloud documentation.
 
-## The three project-ending questions (answered first, per brief)
+## The three questions that could have ruled out the design
 
 ### Q11 — Is `iam.disableServiceAccountKeyCreation` now default?
 
@@ -24,9 +24,8 @@ NuGet gallery, and Google Cloud documentation.
   CONSTRAINT_NAME --organization=ORG_ID`, or via Org Policy console) — it is a
   default, not a hard platform limit.
 
-**Verdict:** the per-project-key design is not dead. The brief already
-anticipated this exact scenario and required a typed
-`ServiceAccountKeyCreationDisabledException` for it — that's the correct
+**Verdict:** the per-project-key design is not dead. The package handles
+it with a typed `ServiceAccountKeyCreationDisabledException` — that's the correct
 handling: catch the 403, throw the typed exception, let the consumer decide
 (ask their org admin to relax the constraint, or move to Workload Identity
 Federation themselves). **No redesign.** Not stopping.
@@ -47,8 +46,8 @@ Note: NuGet listing pages flag all four as the "older" generated-client family
 and point at `Google.Cloud.*` GAPIC replacements (`Google.Cloud.ResourceManager.V3`,
 `Google.Cloud.Iam.V1`, `Google.Cloud.Billing.V1`) as the recommended path for
 new code. Those GAPIC packages were checked for netstandard2.0 support only in
-passing — not adopted here because the brief pins the `Google.Apis.*` family
-by name and they remain fully supported and netstandard2.0-compatible today.
+passing — not adopted here because the package is built on the `Google.Apis.*`
+family, which remains fully supported and netstandard2.0-compatible today.
 **Hard constraint 1 does not need to move.**
 
 ### Q9 — Does a .NET Firebase management client already exist?
@@ -79,7 +78,7 @@ service names.)
 | Firebase Management | `https://firebase.googleapis.com/` | `v1beta1` | rev 2026-08-27 |
 | App Distribution | `https://firebaseappdistribution.googleapis.com/` | `v1` | rev 2026-08-31; upload host is `https://firebaseappdistribution.googleapis.com/upload/v1/...` |
 | Cloud Resource Manager | `https://cloudresourcemanager.googleapis.com/` | `v3` | rev 2026-08-11 |
-| Service Usage | `https://serviceusage.googleapis.com/` | `v1` | used only for `batchEnable`; not separately re-verified beyond the brief's assumed shape (standard `google.longrunning.Operation` pattern) |
+| Service Usage | `https://serviceusage.googleapis.com/` | `v1` | used only for `batchEnable`; not separately re-verified beyond the assumed shape (standard `google.longrunning.Operation` pattern) |
 | Cloud Billing | `https://cloudbilling.googleapis.com/` | `v1` | via `Google.Apis.CloudBilling.v1` — no raw REST needed |
 | IAM | `https://iam.googleapis.com/` | `v1` | via `Google.Apis.Iam.v1` — no raw REST needed |
 
@@ -114,7 +113,7 @@ App Distribution endpoints used:
    - Body: the raw binary (APK/IPA/AAB) bytes, **not** multipart, **not**
      chunked/resumable — despite the `X-Goog-Upload-*` header family
      normally implying resumable upload, this endpoint only ever uses the
-     `raw` protocol value. This contradicts the brief's implicit assumption
+     `raw` protocol value. This rules out the assumption
      that it might be a resumable multi-request protocol — **it is a single
      request.**
    - Response: `{ name: string }` — a long-running operation name, not the
@@ -126,15 +125,15 @@ App Distribution endpoints used:
    resource name is read.
 3. `PATCH /v1/{releaseName}?updateMask=release_notes.text` with body
    `{ name: releaseName, releaseNotes: { text } }` — **skipped entirely if no
-   notes supplied**, matching the brief.
+   notes supplied**.
 4. `POST /v1/{releaseName}:distribute` with body
    `{ testerEmails: [...], groupAliases: [...] }` — **skipped if both empty**.
    Known error mapping: `FAILED_PRECONDITION` → invalid testers,
    `INVALID_ARGUMENT` → invalid groups (map these into our typed exceptions).
 
 Order is fixed: upload → poll → (optional) release notes → (optional)
-distribute. Confirmed exactly matches the brief's assumed shape once "raw
-protocol, single request" is nailed down.
+distribute. Confirmed, with the upload itself being a "raw
+protocol, single request" call.
 
 ### Q4 — Does `addFirebase` return `projectNumber`?
 
@@ -143,8 +142,8 @@ protocol, single request" is nailed down.
 `response` field resolves to once polled to completion) has a `projectNumber`
 field (`string`, `int64` format, output-only) alongside `projectId`,
 `displayName`, `name`, `state`, `etag`. No secondary Resource Manager
-`projects.get` call is required. The `AndroidApp`-carries-the-number design in
-the brief is confirmed safe.
+`projects.get` call is required. Having `AndroidApp` carry the project number is
+therefore safe.
 
 ### Q5 — Long-running `Operation` shape per service
 
@@ -155,10 +154,9 @@ envelope: `{ name, metadata, done, error?, response? }`, where `error` is a
 type-tagged (`@type`) payload whose concrete shape differs per call (a
 `FirebaseProject` for `addFirebase`, project info for `cloudresourcemanager`
 create, `UploadReleaseResponse` for App Distribution, batch-enable result for
-Service Usage). **Correction to the brief:** the *envelope* is identical
+Service Usage). The *envelope* is identical
 across all four — only the polymorphic `response` payload differs. A single
-generic `Operation<TResponse>` DTO + one `OperationPoller` handles all four;
-the brief's phrasing ("they are not identical") overstates the divergence.
+generic `Operation<TResponse>` DTO + one `OperationPoller` handles all four.
 Poll URLs do differ by host/version as listed in Q2.
 
 ---
@@ -192,7 +190,7 @@ Poll URLs do differ by host/version as listed in Q2.
 
 **Open item carried into implementation:** the quota-exceeded and
 key-creation-disabled reason strings above are corroborated by docs/community
-reports, not a fixture captured from a live 403 in this pass (Milestone 0 had
+reports, not a fixture captured from a live 403 (there was
 no budget for deliberately exhausting a real quota or hitting a real
 org-policy-locked project). The transport's error parser matches on
 **status code first, `reason`/constraint substring second**, so a wrong exact
@@ -209,7 +207,7 @@ tests). Proceeding on the standard, well-documented Google API behavior: both
 429 (`RESOURCE_EXHAUSTED`) and 503 (`UNAVAILABLE`) are possible under load
 across all these services; `Retry-After` is not guaranteed to be present, so
 the transport's backoff must not depend on it — exponential backoff with
-jitter, computed client-side, as the brief already specifies.
+jitter, computed client-side.
 
 ---
 
@@ -233,8 +231,8 @@ Google Cloud documentation (checked 2026-09-05) confirms deleted projects
 remain in a recoverable, quota-counting state for **30 days** before permanent
 deletion. Default creation quota is a soft per-identity limit, increasable via
 the Cloud Console quota-increase form. No design change required — this is
-exactly why the brief requires `CreateAsync` to be idempotent (return the
-existing project rather than retry-creating), which is already the spec.
+why `CreateAsync` is idempotent (it returns the existing project rather
+than retry-creating).
 
 ### Q11
 
@@ -256,20 +254,12 @@ Covered above.
 
 ## Fixtures captured
 
-**Correction (post-audit, see `docs/verification-report.md` Blocking defect
-#3): this section previously listed two files that were never actually
-created (`project-create-response.json`, `retry-429-then-success.json`) and
-misspelled a third, while omitting 9 of the 15 files the test suite actually
-uses. The list below is regenerated directly from
-`ls tests/Firebase.Management.Tests/Fixtures/` rather than from memory.**
-
 All fixtures were hand-written from the discovery-document schemas above and
 from the `firebase-tools`/fastlane research (not copied from any proprietary
-source — discovery docs are public API contracts, and Rule 1 forbids porting
-implementation code, not describing its shapes). **None were captured from a
-live API call** — see the "Residual doubt" section of
-`docs/verification-report.md` for what that means for how much these tests
-can actually prove.
+source — discovery docs are public API contracts, and no implementation code was
+ported, only the shapes described). **None were captured from a
+live API call**, so the tests prove the package handles these documented
+shapes, not that Google still sends exactly these bytes.
 
 | File | Represents |
 |---|---|
@@ -282,8 +272,8 @@ can actually prove.
 | `android-app-config.json` | `androidApps.getConfig`'s base64-wrapped config artifact response. |
 | `error-429-quota.json` | A 429 `RESOURCE_EXHAUSTED` body — proves the transport's retry-then-succeed and retry-cap-then-throw behavior. |
 | `error-project-id-taken.json` | A 409 `ALREADY_EXISTS` body — reused for every "this 409 means the resource already exists" idempotency test (project, service account, Android app, addFirebase). |
-| `error-etag-conflict.json` | A 409 `ABORTED` body — `setIamPolicy`'s concurrent-modification response; the one 409 that must **not** be treated as "already exists" (see the exception-mapper fix in `docs/verification-report.md`). |
-| `error-key-creation-disabled.json` | A 403 `PERMISSION_DENIED` body naming the `iam.disableServiceAccountKeyCreation` constraint in its message. Its `errors[]` entry deliberately carries no `reason` field — the original draft included an invented `"IAM_PROJECT_ORGANIZATION_POLICY_VIOLATION"` value with no source anywhere in this document, flagged and removed per the audit. |
+| `error-etag-conflict.json` | A 409 `ABORTED` body — `setIamPolicy`'s concurrent-modification response; the one 409 that must **not** be treated as "already exists" (see point 4 under "Surprises" below). |
+| `error-key-creation-disabled.json` | A 403 `PERMISSION_DENIED` body naming the `iam.disableServiceAccountKeyCreation` constraint in its message. Its `errors[]` entry deliberately carries no `reason` field — the original draft included an invented `"IAM_PROJECT_ORGANIZATION_POLICY_VIOLATION"` value with no source anywhere in this document and was removed. |
 | `get-iam-policy.json` | A Resource Manager `Policy` — the "current policy" half of the `getIamPolicy`/`setIamPolicy` read-modify-write. |
 | `set-iam-policy-success.json` | The `Policy` returned after a successful `setIamPolicy` write (with the new role binding present). |
 | `service-account.json` | An IAM `ServiceAccount` — `serviceAccounts.create`/`.get`'s response. |
@@ -291,41 +281,38 @@ can actually prove.
 
 ---
 
-## Contradictions with the brief, summary
+## Surprises, summary
 
-1. **Operation shape** (Q5): the brief implies four meaningfully different
+1. **Operation shape** (Q5): the services look like they use four different
    `Operation` shapes; in reality the envelope is one shared LRO shape with a
    polymorphic `response` payload. Simplifies `OperationPoller` to a single
    generic implementation — good news, not a problem.
-2. **Upload protocol** (Q3): the brief left this open; confirmed it's a
+2. **Upload protocol** (Q3): confirmed it's a
    single-shot `raw` protocol upload, not a resumable/chunked one, despite the
    `X-Goog-Upload-*` header naming convention that elsewhere in Google APIs
    does mean resumable.
 3. **Error `reason` strings** (Q6): corroborated from secondary sources only
    for quota-exceeded and key-creation-disabled; flagged as an open item to
    revisit rather than silently presented as verified fact.
-4. **409 is not one signal, it's (at least) two** (Q6, added post-audit): the
+4. **409 is not one signal, it's (at least) two** (Q6): the
    original implementation mapped every HTTP 409 straight to
    `ProjectIdUnavailableException`, on the theory (accurately reported above)
    that status code alone is what `firebase-tools` checks for project
    creation. That reasoning doesn't extend to `setIamPolicy`, whose 409s are
-   `ABORTED` etag conflicts, not "already exists" — the independent audit in
-   `docs/verification-report.md` (Blocking defect #1) caught the exhausted
-   etag-conflict retry loop being mislabeled as an unavailable project id, and
-   traced it to exactly this conflation. Fixed: `ExceptionMapper` now checks
+   `ABORTED` etag conflicts, not "already exists" — an exhausted etag-conflict retry loop was being
+   mislabeled as an unavailable project id because of this conflation. Fixed: `ExceptionMapper` now checks
    `status == "ABORTED"` before defaulting to the "already exists" case, and
    `ServiceAccountsClient`'s retry loop swallows `Conflict` unconditionally
    within its own budget so exhaustion reaches its own, correctly-labeled
    exception instead of the generic 409 mapping.
 
-No finding in this pass invalidates a hard constraint. Proceeding to
-Milestone 1.
+No finding invalidates the design.
 
 ---
 
 ## Second-source corroboration: `fastlane-plugin-firebase_app_distribution`
 
-Per a live suggestion mid-research, cross-checked the App Distribution upload
+Cross-checked the App Distribution upload
 sequence (the least-documented part) against the official
 `firebase/fastlane-plugin-firebase_app_distribution` (Ruby, Apache-2.0),
 checked 2026-09-05. It wraps the generated `google-api-client` Ruby gem rather

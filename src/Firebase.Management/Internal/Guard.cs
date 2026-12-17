@@ -3,8 +3,8 @@ using System;
 namespace Firebase.Management.Internal
 {
     /// <summary>
-    /// Shared input-validation helpers for public method entry points. Resolves BUG-002
-    /// (see .system-tester run reports): most public methods accepted null/empty strings
+    /// Shared input-validation helpers for public method entry points. Added because
+    /// most public methods once accepted null/empty strings
     /// with no guard, so a caller's mistake surfaced as a confusing downstream error (or, for
     /// required fields silently dropped by <c>NullValueHandling.Ignore</c>, no error at all)
     /// instead of a clear, immediate, typed exception naming the actual bad argument.

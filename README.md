@@ -155,7 +155,7 @@ FirebaseApp app = registry.GetApp("acme-prod");
 
 See `docs/research-findings.md` for the live API research this package's
 design is based on (hosts, versions, error shapes, quotas — dated, with
-sources), and `docs/BRIEF.md` for the original design brief.
+sources).
 
 ## Typed exceptions
 

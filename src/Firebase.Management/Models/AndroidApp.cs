@@ -7,7 +7,7 @@ namespace Firebase.Management.Models
     /// Carries <see cref="ProjectNumber"/> internally so
     /// <c>AppDistribution.UploadAsync(app, ...)</c> never needs the caller to
     /// know App Distribution addresses apps by project *number*, not project id
-    /// — a deliberate API affordance (see docs/BRIEF.md).
+    /// — a deliberate API affordance.
     /// </summary>
     public sealed class AndroidApp
     {

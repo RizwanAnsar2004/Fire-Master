@@ -106,8 +106,7 @@ namespace Firebase.Management.AppDistribution
             {
                 // Every other failure mode in this package is a typed, catchable FirebaseManagementException —
                 // a raw BCL exception leaking through here for a missing/unreadable file was the one
-                // inconsistency (found during QA, see docs/BRIEF.md's "no URL string outside the
-                // transport" spirit extended to "no untyped exception outside I/O boundaries").
+                // inconsistency, so it is wrapped here: no untyped exception escapes an I/O boundary.
                 throw new FirebaseManagementException($"Could not read the binary at '{binaryPath}': {ex.Message}", innerException: ex);
             }
             var fileName = Path.GetFileName(binaryPath);
