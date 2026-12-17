@@ -240,7 +240,7 @@
       <h1>Firebase.Management — Integration Guide</h1>
       <p class="lede">Provision and manage many Firebase projects — create projects, register apps, mint service account keys, upload builds — from one Google credential.</p>
       <div class="badges">
-        <span class="badge">NuGet id: fire_master</span>
+        <span class="badge">NuGet id: FireMaster.Management</span>
         <span class="badge">netstandard2.0</span>
         <span class="badge">GoogleCredential-only auth</span>
         <span class="badge">no network in unit tests</span>
@@ -262,12 +262,12 @@
 
     <section id="install">
       <h2><span class="num">·</span>Install &amp; target</h2>
-      <pre><code>dotnet add package fire_master</code></pre>
+      <pre><code>dotnet add package FireMaster.Management</code></pre>
       <p>The package targets <code>netstandard2.0</code>, so it works from .NET Framework 4.6.2+, .NET 6+,
         or anything else that can consume a netstandard2.0 library.</p>
       <div class="callout note">
         <div class="label">NuGet id vs. namespace</div>
-        <p>The published NuGet package id is <code>fire_master</code> — that's what goes in
+        <p>The published NuGet package id is <code>FireMaster.Management</code> — that's what goes in
           <code>dotnet add package</code> and your <code>.csproj</code>'s <code>&lt;PackageReference&gt;</code>.
           The library's C# namespace and type names (<code>Firebase.Management</code>,
           <code>FirebaseManagementClient</code>, etc.) are unchanged — only the package identity was renamed,
@@ -619,7 +619,7 @@ gcloud billing accounts list    <span class="cm"># -> BILLING_ACCOUNT_ID, format
       </div>
 
       <p>Cutting through all of that for what actually matters to <em>this package</em>: none of
-        the products above are provisioned, enabled, or configured by <code>fire_master</code>
+        the products above are provisioned, enabled, or configured by <code>FireMaster.Management</code>
         beyond the baseline every Firebase project needs (project creation + <code>addFirebase</code>
         + app registration). Turning on Firestore, Auth, Hosting, or anything else in the tables is
         a separate step you take via the Firebase Console, <code>firebase-tools</code>, or that

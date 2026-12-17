@@ -13,8 +13,11 @@ is the missing management layer that sits next to it, not on top of it.
 ## Install
 
 ```
-dotnet add package fire_master
+dotnet add package FireMaster.Management
 ```
+
+The package ID is `FireMaster.Management`; the C# namespace you write
+`using` against is `Firebase.Management`.
 
 ## Quickstart
 
